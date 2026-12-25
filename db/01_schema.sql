@@ -7,7 +7,8 @@ create table wordgame.questions (
   id int generated always as identity primary key,
   category text not null,
   body text not null unique,
-  active boolean not null default true
+  active boolean not null default true,
+  version int not null default 1 -- มาพร้อมคลังเวอร์ชันไหน
 );
 
 -- คลังคำตอบ + สถิติสะสมทุกเกม (times = จำนวนครั้งที่ผู้เล่นจริงตอบแล้วผ่าน เริ่มที่ 0)
@@ -38,6 +39,8 @@ create table wordgame.rooms (
   rounds int not null check (rounds between 1 and 30),
   round_no int not null default 0,
   game_no int not null default 1,
+  host_asks boolean not null default false, -- true = เจ้าของห้องตั้งคำถามคนเดียวทุกรอบ
+  owner_id uuid, -- คนสร้างห้อง (host_id อาจเปลี่ยนชั่วคราวเมื่อเจ้าของห้องหลุด)
   host_id uuid,
   picker_id uuid,
   round_id uuid,
@@ -151,17 +154,26 @@ begin
     perform wordgame.set_phase(r, 'ended', null);
     return;
   end if;
+  if m.host_asks then
+    -- เจ้าของห้องกลับมาแล้วให้ถามต่อ ถ้ายังหลุดอยู่ให้คนที่รับหน้าที่แทนถาม
+    select p.id into nxt from wordgame.players p
+      where p.room_id = r and p.id in (m.owner_id, m.host_id) and wordgame.is_on(p)
+      order by p.id = m.owner_id desc limit 1;
+    if nxt is not null then update wordgame.rooms set host_id = nxt where id = r; end if;
+  end if;
   select turn into cur from wordgame.players where id = m.picker_id;
-  select p.id into nxt from wordgame.players p
-    where p.room_id = r and not p.has_left
-    order by wordgame.is_on(p) desc, (p.id = m.picker_id), (p.turn <= coalesce(cur, 0)), p.turn limit 1;
+  if nxt is null then
+    select p.id into nxt from wordgame.players p
+      where p.room_id = r and not p.has_left
+      order by wordgame.is_on(p) desc, (p.id = m.picker_id), (p.turn <= coalesce(cur, 0)), p.turn limit 1;
+  end if;
   if nxt is null then
     perform wordgame.set_phase(r, 'closed', null);
     return;
   end if;
   update wordgame.rooms set picker_id = nxt, round_no = round_no + bump::int,
     round_id = null, choices = wordgame.pick_choices(r) where id = r;
-  perform wordgame.set_phase(r, 'picking', 45);
+  perform wordgame.set_phase(r, 'picking', 60);
 end $$;
 
 create function wordgame.begin_round(r uuid, q int) returns void language plpgsql set search_path = '' as $$
@@ -230,7 +242,7 @@ begin
   return n;
 end $$;
 
-create function public.wg_create(p_name text, p_rounds int) returns jsonb
+create function public.wg_create(p_name text, p_rounds int, p_host_asks boolean) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare n text := wordgame.clean_name(p_name); c text; r uuid; p wordgame.players;
 begin
@@ -239,16 +251,20 @@ begin
   for i in 1..40 loop
     c := (1000 + floor(random() * 9000))::int::text;
     begin
-      insert into wordgame.rooms(code, rounds) values (c, p_rounds) returning id into r;
+      insert into wordgame.rooms(code, rounds, host_asks) values (c, p_rounds, coalesce(p_host_asks, false)) returning id into r;
       exit;
     exception when unique_violation then r := null;
     end;
   end loop;
   if r is null then raise exception 'WG:ห้องเต็มชั่วคราว ลองใหม่อีกครั้ง'; end if;
   insert into wordgame.players(room_id, name, seat) values (r, n, 1) returning * into p;
-  update wordgame.rooms set host_id = p.id where id = r;
+  update wordgame.rooms set host_id = p.id, owner_id = p.id where id = r;
   return jsonb_build_object('token', p.token, 'code', c);
 end $$;
+
+-- สำหรับหน้าเว็บรุ่นแรกที่ยังเปิดค้างอยู่
+create function public.wg_create(p_name text, p_rounds int) returns jsonb
+language sql security definer set search_path = '' as $$ select public.wg_create(p_name, p_rounds, false) $$;
 
 create function public.wg_join(p_code text, p_name text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -285,7 +301,7 @@ declare p wordgame.players := wordgame.enter(p_token); m wordgame.rooms;
 begin
   select * into m from wordgame.rooms where id = p.room_id;
   if m.phase not in ('lobby','ended') then return; end if;
-  if m.host_id is distinct from p.id then raise exception 'WG:ให้หัวห้องเป็นคนกดเริ่ม'; end if;
+  if m.host_id is distinct from p.id then raise exception 'WG:ให้เจ้าของห้องเป็นคนกดเริ่ม'; end if;
   if (select count(*) from wordgame.players x where x.room_id = m.id and wordgame.is_on(x)) < 2 then
     raise exception 'WG:ต้องมีอย่างน้อย 2 คนถึงเริ่มได้'; end if;
   update wordgame.players x set score = 0, turn = o.n
@@ -303,13 +319,25 @@ begin
     where id = p.room_id and phase = 'picking' and picker_id = p.id;
 end $$;
 
+-- คลังคำถามทั้งหมดสำหรับช่องค้นหา (used = ห้องนี้ถามไปแล้ว)
+create function public.wg_questions(p_token uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare p wordgame.players;
+begin
+  select * into p from wordgame.players where token = p_token and not has_left;
+  if p.id is null then raise exception 'WG_GONE'; end if;
+  return (select jsonb_agg(jsonb_build_object('id', q.id, 'body', q.body, 'cat', q.category,
+      'used', exists(select 1 from wordgame.rounds d where d.room_id = p.room_id and d.question_id = q.id)) order by q.id)
+    from wordgame.questions q where q.active);
+end $$;
+
 create function public.wg_pick(p_token uuid, p_question int) returns void
 language plpgsql security definer set search_path = '' as $$
 declare p wordgame.players := wordgame.enter(p_token); m wordgame.rooms;
 begin
   select * into m from wordgame.rooms where id = p.room_id;
   if m.phase <> 'picking' or m.picker_id <> p.id then return; end if;
-  if not (p_question = any(m.choices)) then raise exception 'WG:เลือกจากคำถามที่แสดงอยู่นะ'; end if;
+  if not exists(select 1 from wordgame.questions where id = p_question and active) then raise exception 'WG:ไม่พบคำถามนี้ในคลัง'; end if;
   perform wordgame.begin_round(m.id, p_question);
 end $$;
 
@@ -425,7 +453,7 @@ begin
   o := jsonb_build_object('v', m.v, 'code', m.code, 'phase', m.phase, 'round', m.round_no, 'rounds', m.rounds,
     'rid', coalesce(m.round_id::text, m.game_no || '-' || m.round_no || '-' || coalesce(m.picker_id::text,'')),
     'left_ms', greatest(0, extract(epoch from m.deadline - now()) * 1000)::int, 'notice', m.notice,
-    'me', p.id, 'host', m.host_id, 'picker', m.picker_id,
+    'me', p.id, 'host_asks', m.host_asks, 'host', m.host_id, 'picker', m.picker_id,
     'players', (select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'seat', x.seat, 'score', x.score,
         'on', wordgame.is_on(x), 'gone', x.has_left,
         'sent', exists(select 1 from wordgame.submissions s where s.round_id = m.round_id and s.player_id = x.id)) order by x.seat)
