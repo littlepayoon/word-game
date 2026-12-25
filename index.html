@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เกมส่งชื่อคำ</title>
+<meta name="description" content="เกมปาร์ตี้ตอบคำถามกับเพื่อน ยิ่งตอบไม่เหมือนใคร ยิ่งได้คะแนนเยอะ">
+<meta property="og:title" content="เกมส่งชื่อคำ">
+<meta property="og:description" content="ตอบให้ถูก แต่อย่าให้เหมือนใคร">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#ffc42e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600;700&family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--sun:#ffc42e;--ink:#24123f;--pink:#ff3f7a;--sky:#36b6f0;--leaf:#2fbf71;--paper:#fffdf6;--mute:#6b5c80;
+--t1:#c9c4d1;--t2:#6fe08c;--t3:#5cb8ff;--t4:#c08bff;--t5:#ffb01f}
+*{box-sizing:border-box;min-width:0}
+svg{overflow:visible}
+[hidden]{display:none!important}
+body{margin:0;background:var(--sun);color:var(--ink);font:500 17px/1.5 Anuphan,"Noto Sans Thai",Tahoma,sans-serif;min-height:100vh;min-height:100dvh;overflow-x:clip}
+h1,h2,h3,button,.big,.code{font-family:Mitr,"Noto Sans Thai",Tahoma,sans-serif}
+h1,h2,h3,p{margin:0}
+main{width:min(560px,100%);margin:auto;padding:16px 16px 40px;display:grid;gap:16px}
+.card{background:var(--paper);border:3px solid var(--ink);border-radius:22px;padding:18px;display:grid;gap:14px;box-shadow:0 6px 0 var(--ink)}
+button{font-size:18px;font-weight:600;line-height:1.3;min-height:50px;padding:10px 18px;border:3px solid var(--ink);border-radius:16px;background:var(--paper);color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+button:disabled{opacity:.5;cursor:default}
+button.go{background:var(--pink);color:#fff;font-size:21px;min-height:58px}
+button.go:disabled{background:#8d8299;opacity:1}
+button.quiet{border:0;background:none;box-shadow:none;min-height:44px;font-size:16px;text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:4px solid var(--sky);outline-offset:2px}
+input{width:100%;font:600 19px Anuphan,Tahoma,sans-serif;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:14px;padding:12px 14px;min-height:54px}
+input::placeholder{color:#8b8098;font-weight:500}
+label{display:grid;gap:6px;font-weight:600}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1}
+.center{text-align:center;justify-items:center}
+.small{font-size:15px;color:var(--mute)}
+.on-sun{color:var(--ink)}
+/* หน้าแรก */
+.hero{display:grid;justify-items:center;margin-bottom:-22px}
+.hero h1{font-size:clamp(40px,12vw,58px);font-weight:700;line-height:1.1;color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;padding:6px 0 0}
+.hero p{font-weight:600;text-align:center}
+.hero svg{overflow:hidden;width:min(480px,100%);height:auto;display:block}
+.hop{animation:hop 1.5s ease-in-out infinite;transform-box:fill-box;transform-origin:bottom}
+@keyframes hop{0%,100%{transform:translateY(0) scale(1.04,.96)}45%{transform:translateY(-12px) scale(.98,1.03)}}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--sky)}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.chips button{padding:8px 4px}
+.codein{font-size:32px;letter-spacing:.25em;text-align:center;font-family:Mitr}
+/* แถบบน */
+.bar{display:flex;align-items:center;gap:6px;font-weight:600}
+.bar .grow{flex:1}
+.bar button{white-space:nowrap;min-height:44px;font-size:15px;padding:6px 12px;border-radius:12px}
+.pill{background:var(--ink);color:#fff;border-radius:99px;padding:5px 11px;white-space:nowrap}
+.code{font-size:68px;font-weight:700;line-height:1;letter-spacing:.06em}
+/* ผู้เล่น */
+.crew{display:flex;flex-wrap:wrap;gap:18px 4px;padding-top:10px;justify-content:center}
+.crew>div{width:70px;display:grid;justify-items:center;font-size:14px;font-weight:600;line-height:1.25;position:relative;text-align:center}
+.crew svg{width:54px;height:54px}
+.crew span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crew .off{opacity:.4}
+.tag{position:absolute;top:-13px;font-style:normal;white-space:nowrap;font-size:13px;background:var(--ink);color:#fff;border-radius:99px;padding:1px 8px}
+.tag.ok{background:#157a45}
+.av{flex:none;width:44px;height:44px}
+/* รอบ */
+.q{font-size:clamp(25px,7vw,33px);font-weight:600;line-height:1.35;text-wrap:balance}
+.cat{justify-self:center;background:var(--sky);border:2px solid var(--ink);border-radius:99px;padding:1px 14px;font-weight:600;font-size:15px}
+.clock{display:grid;grid-template-columns:1fr 52px;gap:10px;align-items:center}
+.track{height:20px;border:3px solid var(--ink);border-radius:99px;background:#fff;overflow:hidden}
+.track i{display:block;height:100%;background:var(--leaf);width:100%;transform-origin:left}
+.clock b{font:700 27px/1 Mitr;text-align:right;font-variant-numeric:tabular-nums}
+.clock.hot i{background:var(--pink)}.clock.hot b{color:#d3175a}
+.opts{display:grid;gap:10px}.opts button{text-align:left;font-weight:500;display:grid;gap:1px}
+.opts small{font:600 14px Anuphan;color:var(--mute)}
+.say{background:#fff;border:3px dashed var(--ink);border-radius:16px;padding:12px;font:600 23px Mitr;overflow-wrap:anywhere}
+.note{background:var(--ink);color:#fff;border-radius:14px;padding:10px 14px;font-weight:600;text-align:center}
+/* ตรวจ */
+.judge{display:grid;gap:12px}
+.g{border:3px solid var(--ink);border-radius:16px;background:#fff;padding:12px;display:grid;gap:10px}
+.g.yes{background:#d9f8e2}.g.no{background:#ffe0e6}
+.g.sel{outline:4px solid var(--sky)}
+.g h3{font-size:21px;font-weight:600;overflow-wrap:anywhere}
+.yn{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+.yn button{min-height:46px;font-size:16px;padding:6px 10px;box-shadow:none}
+.g.yes .y{background:var(--leaf)}.g.no .n{background:var(--pink);color:#fff}
+/* เฉลย */
+.res{display:grid;gap:10px}
+.r{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:9px 10px;animation:in .4s both cubic-bezier(.2,1.5,.5,1)}
+@keyframes in{from{opacity:0;transform:translateY(16px) scale(.94)}}
+.r.me{box-shadow:0 0 0 4px var(--sky)}
+.r b{display:block;font:600 19px/1.3 Mitr;overflow-wrap:anywhere}
+.r .small{font-size:14px;line-height:1.35}
+.pt{min-width:86px;text-align:center;border:3px solid var(--ink);border-radius:13px;padding:3px 8px;font:600 14px/1.25 Mitr}
+.pt strong{display:block;font-size:22px;line-height:1.1}
+.T0{background:#fff}.T1{background:var(--t1)}.T2{background:var(--t2)}.T3{background:var(--t3)}.T4{background:var(--t4)}.T5{background:var(--t5)}
+.r.bad b{text-decoration:line-through;color:var(--mute)}
+/* อันดับ */
+.rank{display:grid;gap:8px}
+.rank>div{display:grid;grid-template-columns:30px 44px 1fr auto;gap:10px;align-items:center;font-weight:600}
+.rank .n{font:700 20px Mitr;text-align:center}.rank .s{font:700 21px Mitr}
+.pod{display:grid;grid-template-columns:repeat(3,1fr);align-items:end;gap:8px;margin-top:4px}
+.pod>div{display:grid;justify-items:center;text-align:center;font-weight:600}
+.pod svg{width:72px;height:72px;margin-bottom:-5px}
+.pod span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod i{font:700 30px/1 Mitr;width:100%;border:3px solid var(--ink);border-radius:14px 14px 0 0;display:grid;place-content:center;background:var(--sky)}
+.pod .p1 i{height:112px;background:var(--pink);color:#fff}.pod .p2 i{height:78px}.pod .p3 i{height:54px;background:var(--leaf)}
+body.busy button.go{opacity:.7}
+#toast{position:fixed;left:16px;right:16px;bottom:18px;margin:auto;width:fit-content;max-width:min(520px,calc(100% - 32px));background:var(--ink);color:#fff;border-radius:14px;padding:12px 18px;font-weight:600;z-index:9}
+details{font-weight:500}details.card{display:block;padding:8px 18px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details ul{margin:0;padding-left:20px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+// ---------- ตั้งค่าฐานข้อมูล ----------
+const API = 'https://ansqnrvzmjkkgnyrgcia.supabase.co', KEY = 'sb_publishable_uUmZtVujISWTBM3-ez0snA_dw6uYJWq';
+
+const $ = (s, el = document) => el.querySelector(s), app = $('#app');
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const store = {
+  get(k) { try { return localStorage.getItem('wg_' + k) } catch { return null } },
+  set(k, v) { try { v == null ? localStorage.removeItem('wg_' + k) : localStorage.setItem('wg_' + k, v) } catch {} }
+};
+const TIER = ['ไม่ผ่าน', 'ธรรมดา', 'ไม่ธรรมดา', 'หายาก', 'แรร์', 'ตำนาน'];
+const LET = [...'กขคงจฉชซญดตถทนบปผฝพฟมยรลวสหอฮ'], COL = ['#ff7aa2', '#5cc8ff', '#7fe08a', '#c79bff', '#ff9a4d', '#4fdccb', '#fff07a', '#ff8f8f', '#9db4ff', '#d3ee5e', '#ffb3e6', '#b9c4d6'];
+
+let token = store.get('token'), S = null, shown = '', endAt = 0, span = 1, draft = '', groups = null, picked = null, timer = 0, lastTick = 0, errs = 0, epoch = 0;
+
+// ---------- ตัวการ์ตูนตัวอักษร ----------
+function mascot(i, x = 0, y = 0, cls = '') {
+  const c = COL[i % COL.length], l = LET[i * 7 % LET.length];
+  return `<g transform="translate(${x} ${y})"><g class="${cls}" style="animation-delay:-${i * .37 % 1.5}s">
+  <path d="M36 82v12M64 82v12" stroke="#24123f" stroke-width="6" stroke-linecap="round"/>
+  <path d="M50 8C80 8 92 28 90 52 88 78 74 88 50 88S12 78 10 52C8 28 20 8 50 8Z" fill="${c}" stroke="#24123f" stroke-width="5"/>
+  <circle cx="35" cy="30" r="10" fill="#fff" stroke="#24123f" stroke-width="3.5"/><circle cx="65" cy="30" r="10" fill="#fff" stroke="#24123f" stroke-width="3.5"/>
+  <circle cx="37" cy="31" r="4.5" fill="#24123f"/><circle cx="63" cy="31" r="4.5" fill="#24123f"/>
+  <text x="50" y="76" text-anchor="middle" font-family="Mitr" font-weight="700" font-size="40" fill="#24123f">${l}</text></g></g>`;
+}
+const avatar = p => `<svg class="av" viewBox="0 0 100 100" aria-hidden="true">${mascot(p.seat - 1)}</svg>`;
+const bubble = (x, y, w, t, pts, fill) => `<g transform="translate(${x} ${y})"><path d="M14 0H${w - 14}Q${w} 0 ${w} 14V44Q${w} 58 ${w - 14} 58H${w / 2 + 12}L${w / 2} 72 ${w / 2 - 10} 58H14Q0 58 0 44V14Q0 0 14 0Z" fill="${fill}" stroke="#24123f" stroke-width="4"/>
+  <text x="${w / 2}" y="25" text-anchor="middle" font-family="Anuphan" font-weight="700" font-size="17" fill="#24123f">${t}</text><text x="${w / 2}" y="48" text-anchor="middle" font-family="Mitr" font-weight="700" font-size="20" fill="#24123f">${pts}</text></g>`;
+const HERO = `<svg viewBox="0 0 480 232" role="img" aria-label="ตัวการ์ตูนตัวอักษรไทยสามตัวแข่งกันตอบคำถาม">
+  <g stroke="#ffd96b" stroke-width="26">${[...Array(9)].map((_, i) => { const a = Math.PI * (i / 8); return `<path d="M240 232L${(240 - 420 * Math.cos(a)).toFixed()} ${(232 - 420 * Math.sin(a)).toFixed()}"/>` }).join('')}</g>
+  <path d="M0 232V196Q120 160 240 186T480 180V232Z" fill="#2fbf71" stroke="#24123f" stroke-width="4"/>
+  ${bubble(14, 26, 122, 'ห่วงยาง', '+10', '#c9c4d1')}${bubble(172, 4, 136, 'ลูกบอลชายหาด', '+40', '#6fe08c')}${bubble(344, 26, 122, 'แม่ยาย', '+140', '#ffb01f')}
+  ${mascot(0, 25, 108, 'hop')}${mascot(1, 190, 92, 'hop')}${mascot(4, 355, 108, 'hop')}</svg>`;
+
+// ---------- เสียง ----------
+let ac, mute = store.get('mute') === '1';
+function beep(f, d = .12, at = 0, type = 'triangle') {
+  if (mute) return;
+  try {
+    ac ??= new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+    o.type = type; o.frequency.value = f; g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+  } catch {}
+}
+
+// ---------- ติดต่อฐานข้อมูล ----------
+async function rpc(fn, body) {
+  let res;
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 10000);
+  try {
+    res = await fetch(`${API}/rest/v1/rpc/${fn}`, { method: 'POST', signal: stop.signal, headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  } catch { throw Error('เน็ตหลุดหรือช้าไป ลองใหม่อีกครั้ง') } finally { clearTimeout(t) }
+  const data = await res.json().catch(() => null);
+  if (res.ok) return data;
+  const m = data?.message || '';
+  const e = Error(m.startsWith('WG:') ? m.slice(3) : 'ระบบขัดข้อง ลองใหม่อีกครั้ง');
+  e.gone = m === 'WG_GONE';
+  throw e;
+}
+let toastT;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3500) }
+
+// ส่งคำสั่งทีละอันตามลำดับที่กด ถ้ากดปุ่มเดิมซ้ำระหว่างรอจะไม่ส่งซ้ำ
+let queue = Promise.resolve();
+const waiting = new Set();
+function act(fn, body = {}) {
+  if (waiting.has(fn)) return;
+  waiting.add(fn); document.body.classList.add('busy');
+  queue = queue.then(async () => {
+    try { await rpc(fn, { p_token: token, ...body }); await sync() }
+    catch (e) { e.gone ? home('ห้องนี้ปิดแล้ว หรือคุณออกจากห้องไปแล้ว') : toast(e.message); }
+    waiting.delete(fn); if (!waiting.size) document.body.classList.remove('busy');
+  });
+}
+
+let polls = 0;
+async function sync() {
+  if (!token) return;
+  clearTimeout(timer);
+  const my = ++epoch;
+  try {
+    // ขอข้อมูลเต็มทุก ๆ 8 ครั้ง เพื่อให้สถานะคนหลุดอัปเดต
+    const d = await rpc('wg_state', { p_token: token, p_v: ++polls % 8 ? S?.v ?? 0 : 0 });
+    if (my !== epoch) return;
+    errs = 0;
+    if (!d.same) { S = d; endAt = Date.now() + d.left_ms; paint() }
+  } catch (e) {
+    if (my !== epoch) return;
+    if (e.gone) return home('ห้องนี้ปิดแล้ว หรือคุณออกจากห้องไปแล้ว');
+    if (++errs === 3) toast('สัญญาณไม่ดี กำลังต่อใหม่ให้อยู่');
+  }
+  const live = S && !['lobby', 'ended'].includes(S.phase);
+  timer = setTimeout(sync, document.hidden ? 8000 : errs ? 3000 : live ? 1300 : 2000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync() });
+
+// ---------- หน้าแรก ----------
+let mode = 'create', rounds = 5;
+function home(msg) {
+  token = null; S = null; shown = ''; draft = ''; groups = null; epoch++; clearTimeout(timer); store.set('token', null);
+  const code = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '').slice(0, 4);
+  if (code) mode = 'join';
+  app.innerHTML = `<section class="hero"><h1>เกมส่งชื่อคำ</h1><p>ตอบให้ถูก แต่อย่าให้เหมือนใคร</p>${HERO}</section>
+  <form class="card" id="f">
+    <label>ชื่อผู้เล่น<input id="name" maxlength="16" autocomplete="nickname" placeholder="เพื่อนเรียกคุณว่าอะไร" value="${esc(store.get('name'))}"></label>
+    <div class="seg"><button type="button" data-m="create">สร้างห้อง</button><button type="button" data-m="join">เข้าห้องเพื่อน</button></div>
+    <div id="cr" class="card" style="border:0;box-shadow:none;padding:0;gap:8px"><b>เล่นกี่รอบ</b>
+      <div class="chips">${[3, 5, 8, 10].map(n => `<button type="button" data-n="${n}">${n}</button>`).join('')}</div>
+      <label class="row"><span>หรือกำหนดเอง (1 ถึง 30)</span><input id="n" type="number" inputmode="numeric" min="1" max="30" value="${rounds}" style="width:96px"></label>
+      <p class="small">1 รอบคือ 1 คำถาม ถ้าอยากให้ได้ตั้งคำถามเท่ากัน ให้เลือกจำนวนรอบที่หารด้วยจำนวนคนลงตัว</p></div>
+    <label id="jo">เลขห้อง<input id="code" class="codein" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" value="${code}"></label>
+    <button class="go" id="go"></button>
+  </form>
+  <details class="card"><summary>วิธีเล่น</summary><ul>
+    <li>แต่ละรอบมีคนหนึ่งเลือกคำถามจากคลัง คนที่เหลือมีเวลาตอบ 30 วินาที คนละ 1 คำตอบ</li>
+    <li>คนเลือกคำถามเป็นคนตรวจว่าผ่านหรือไม่ โดยไม่เห็นชื่อคนตอบ</li>
+    <li>ยิ่งเป็นคำที่คนไม่ค่อยตอบ ยิ่งได้คะแนนเยอะ และถ้าไม่ซ้ำใครในห้องได้เพิ่มอีก 10</li></ul></details>`;
+  const upd = () => {
+    app.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
+    app.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === rounds));
+    $('#cr').hidden = mode !== 'create'; $('#jo').hidden = mode !== 'join';
+    $('#go').textContent = mode === 'create' ? 'สร้างห้องเลย' : 'เข้าห้อง';
+  };
+  app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; upd() });
+  app.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { $('#n').value = rounds = +b.dataset.n; upd() });
+  $('#n').oninput = e => { rounds = +e.target.value; upd() };
+  $('#f').onsubmit = async e => {
+    e.preventDefault();
+    const name = $('#name').value.trim(), c = $('#code').value.trim();
+    if (!name) { $('#name').focus(); return toast('ใส่ชื่อผู้เล่นก่อนนะ') }
+    if (mode === 'join' && !/^\d{4}$/.test(c)) { $('#code').focus(); return toast('เลขห้องมี 4 หลัก') }
+    if (mode === 'create' && !(Number.isInteger(rounds) && rounds >= 1 && rounds <= 30)) return toast('เลือกได้ 1 ถึง 30 รอบ');
+    store.set('name', name); beep(520);
+    const go = $('#go'); go.disabled = true;
+    try {
+      const d = await (mode === 'create' ? rpc('wg_create', { p_name: name, p_rounds: rounds }) : rpc('wg_join', { p_code: c, p_name: name }));
+      token = d.token; store.set('token', token); S = null; sync();
+    } catch (err) { toast(err.message); go.disabled = false }
+  };
+  upd();
+  if (msg) toast(msg);
+}
+
+// ---------- ส่วนประกอบที่ใช้ซ้ำ ----------
+const P = id => S.players.find(p => p.id === id) || { name: '?', seat: 1 };
+const isMe = id => id === S.me;
+const nm = id => isMe(id) ? 'คุณ' : esc(P(id).name);
+const clock = '<div class="clock" id="clock"><div class="track"><i></i></div><b role="timer"></b></div>';
+const top_ = () => `<div class="bar"><span class="pill">ห้อง ${S.code}</span>${S.phase === 'lobby' ? '' : `<span class="pill">รอบ ${S.round}/${S.rounds}</span>`}<span class="grow"></span>
+  <button id="mute">${mute ? 'เปิดเสียง' : 'ปิดเสียง'}</button><button id="leave">ออก</button></div>`;
+const crewHTML = () => S.players.filter(p => !p.gone).map(p => {
+  const t = S.phase === 'lobby' ? (p.id === S.host ? '<i class="tag">หัวห้อง</i>' : '')
+    : p.id === S.picker && S.phase !== 'ended' ? '<i class="tag">คนถาม</i>' : S.phase === 'answering' && p.sent ? '<i class="tag ok">ส่งแล้ว</i>' : '';
+  return `<div class="${p.on ? '' : 'off'}">${avatar(p)}${t}<span>${esc(p.name)}${isMe(p.id) ? ' (คุณ)' : ''}</span>${S.phase === 'lobby' ? '' : `<span class="small">${p.score}</span>`}${p.on ? '' : '<span class="small">หลุดอยู่</span>'}</div>`;
+}).join('');
+const note = () => S.notice ? `<p class="note">${esc(S.notice)}</p>` : '';
+const ranking = () => { const a = S.players.filter(p => !p.gone || p.score).sort((x, y) => y.score - x.score); let r = 0; return a.map((p, i) => ({ ...p, r: i && a[i - 1].score === p.score ? r : r = i + 1 })) };
+const rankRows = a => `<div class="rank">${a.map(p => `<div><span class="n">${p.r}</span>${avatar(p)}<span>${esc(p.name)}${isMe(p.id) ? ' (คุณ)' : ''}</span><span class="s">${p.score}</span></div>`).join('')}</div>`;
+
+// ---------- วาดหน้าจอ ----------
+function paint() {
+  const mine = S.mine != null, key = [S.phase, S.rid, isMe(S.picker), mine, isMe(S.host), S.phase === 'picking' ? JSON.stringify(S.choices) : ''].join();
+  if (key !== shown) {
+    const phaseNew = shown.split(',').slice(0, 2).join() !== key.split(',').slice(0, 2).join();
+    shown = key;
+    if (phaseNew) { span = Math.max(S.left_ms, { answering: 30000, picking: 45000, judging: 120000, result: 25000 }[S.phase] || 1); if (S.phase !== 'answering') draft = ''; if (S.phase === 'judging') { groups = null; picked = null } }
+    app.innerHTML = top_() + VIEW[S.phase]();
+    $('#leave').onclick = leave;
+    $('#mute').onclick = e => { mute = !mute; store.set('mute', mute ? '1' : null); e.target.textContent = mute ? 'เปิดเสียง' : 'ปิดเสียง'; beep(600) };
+    BIND[S.phase]?.(phaseNew);
+    if (phaseNew) scrollTo(0, 0);
+  }
+  const c = $('#crew'); if (c) c.innerHTML = crewHTML();
+  if (S.phase === 'lobby') {
+    const n = S.players.filter(p => p.on).length, b = $('#start');
+    $('#cnt').textContent = `อยู่ในห้อง ${n} คน`;
+    if (b) { b.disabled = n < 2; b.textContent = n < 2 ? 'รอเพื่อนอีกอย่างน้อย 1 คน' : 'เริ่มเกม' }
+  }
+  frame();
+}
+function leave(e) { // กดสองครั้งเพื่อยืนยัน
+  const b = e.currentTarget;
+  if (b.dataset.sure) { rpc('wg_leave', { p_token: token }).catch(() => {}); history.replaceState(null, '', location.pathname); mode = 'create'; return home() }
+  b.dataset.sure = 1; b.textContent = 'ออกแน่นะ?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'ออก' }, 3000);
+}
+const link = () => `${location.origin}${location.pathname}?room=${S.code}`;
+
+const VIEW = {
+  lobby: () => `<section class="card center"><p><b>เลขห้อง</b></p><div class="code">${S.code}</div><p class="small">เล่น ${S.rounds} รอบ รอบละ 1 คำถาม</p><button id="share">ชวนเพื่อน</button></section>
+    <section class="card"><h3 id="cnt"></h3><div class="crew" id="crew"></div></section>
+    ${isMe(S.host) ? '<button class="go" id="start"></button>' : `<p class="center on-sun"><b>รอ ${nm(S.host)} กดเริ่มเกม</b></p>`}`,
+  picking: () => note() + (S.choices ? `<section class="card"><h2>ตาคุณตั้งคำถาม</h2><p class="small">เลือก 1 ข้อให้เพื่อนตอบ ถ้าหมดเวลา ระบบจะใช้ข้อแรก</p>${clock}
+      <div class="opts">${S.choices.map(c => `<button data-q="${+c.id}"><small>${esc(c.cat)}</small>${esc(c.body)}</button>`).join('')}</div><button class="quiet" id="re">สุ่มคำถามชุดใหม่</button></section>`
+    : `<section class="card center"><svg viewBox="0 0 100 100" width="130" aria-hidden="true">${mascot(P(S.picker).seat - 1, 0, 0, 'hop')}</svg><h2>${nm(S.picker)} กำลังเลือกคำถาม</h2><p class="small">เตรียมนิ้วให้พร้อม มีเวลาตอบ 30 วินาที</p></section>`) + crewCard(),
+  answering: () => `<section class="card center"><span class="cat">${esc(S.cat)}</span><h2 class="q">${esc(S.question)}</h2><div style="width:100%">${clock}</div></section>` +
+    (isMe(S.picker) ? '<section class="card center"><h3>รอเพื่อนตอบอยู่</h3><p class="small">เดี๋ยวคุณเป็นคนตรวจว่าคำไหนผ่าน</p></section>'
+      : S.mine != null ? `<section class="card center"><p>คำตอบของคุณ</p><div class="say">${esc(S.mine)}</div><p class="small">ลุ้นว่าจะซ้ำกับใครไหม</p></section>`
+        : `<form class="card" id="af"><label>ตอบได้คำเดียว<input id="ans" maxlength="40" autocomplete="off" autocapitalize="off" enterkeyhint="send" placeholder="คิดให้ไม่เหมือนใคร"></label><button class="go">ส่งคำตอบ</button></form>`) + crewCard(),
+  judging: () => isMe(S.picker)
+    ? `<section class="card"><p class="small">ตรวจคำตอบของข้อ</p><h2>${esc(S.question)}</h2>${clock}<div class="judge" id="jl"></div><button class="go" id="done"></button></section>`
+    : `<section class="card center"><span class="cat">${esc(S.cat)}</span><h2 class="q">${esc(S.question)}</h2></section><section class="card center"><h3>${nm(S.picker)} กำลังตรวจ</h3><div class="row" style="justify-content:center">${S.answers.map(a => `<div class="say">${esc(a.text)}</div>`).join('')}</div></section>`,
+  result: () => {
+    const none = S.players.filter(p => !p.gone && p.id !== S.picker && !S.results.some(r => r.player === p.id));
+    const can = isMe(S.host) || isMe(S.picker), smp = S.results.find(r => r.ok)?.sample;
+    return `<section class="card"><p class="small">เฉลยรอบ ${S.round}</p><h2>${esc(S.question)}</h2><div class="res">${S.results.map((r, i) => {
+      const alias = r.ok && r.label !== r.text ? ` นับเป็น “${esc(r.label)}”` : '';
+      return `<div class="r ${isMe(r.player) ? 'me' : ''} ${r.ok ? '' : 'bad'}" style="animation-delay:${i * .55}s">${avatar(P(r.player))}<div><span class="small">${esc(P(r.player).name)}${isMe(r.player) ? ' (คุณ)' : ''}</span><b>${esc(r.text)}</b>
+        <span class="small">${r.ok ? `คนตอบคำนี้ ${+r.pct}% จาก ${+r.sample} ครั้ง${r.bonus ? `, ไม่ซ้ำใคร +${+r.bonus}` : ''}${alias}` : 'คนตรวจไม่ให้ผ่าน'}</span></div><div class="pt T${r.ok ? +r.tier : 0}">${TIER[r.ok ? r.tier : 0]}<strong>+${+r.points}</strong></div></div>`;
+    }).join('') || '<p>รอบนี้ไม่มีใครตอบทันเลย</p>'}</div>
+    ${none.length && S.results.length ? `<p class="small">ไม่ได้ตอบ: ${none.map(p => esc(p.name)).join(', ')}</p>` : ''}
+    ${smp ? `<p class="small">${smp < 50 ? `ข้อนี้เพิ่งมีคำตอบสะสม ${+smp} ครั้ง ตอนนี้จึงดูจากความซ้ำในห้องและคลังคำตอบก่อน ครบ 50 ครั้งจะใช้ % เต็มตัว` : `คิด % จากคำตอบสะสม ${+smp} ครั้งทุกเกม`}</p>` : ''}</section>
+    ${can ? `<button class="go" id="next">${S.round >= S.rounds ? 'ดูสรุปคะแนน' : 'รอบต่อไป'}</button>` : ''}<p class="center on-sun small" id="auto"></p>
+    <section class="card"><h3>คะแนนตอนนี้</h3>${rankRows(ranking())}</section>`;
+  },
+  ended: () => {
+    const a = ranking(), t = a.slice(0, 3), win = a.filter(p => p.r === 1), order = [t[1], t[0], t[2]];
+    return `<section class="card"><h2 class="center">${win.length > 1 ? 'เสมอกันที่ 1: ' : 'ที่ 1 คือ '}${win.map(p => esc(p.name)).join(' กับ ')}</h2>
+      <div class="pod">${order.map((p, i) => p ? `<div class="p${[2, 1, 3][i]}">${avatar(p)}<span>${esc(p.name)}</span><i>${p.score}</i></div>` : '<div></div>').join('')}</div>
+      ${rankRows(a)}</section>
+      ${S.best ? `<section class="card center T${+S.best.tier}"><p><b>คำเด็ดประจำเกม</b></p><h2 class="q">“${esc(S.best.label)}”</h2><p>${esc(S.best.name)} ได้ +${+S.best.points} จากข้อ “${esc(S.best.question)}”</p></section>` : ''}
+      ${isMe(S.host) ? '<button class="go" id="start">เล่นอีกเกม</button>' : `<p class="center on-sun"><b>รอ ${nm(S.host)} กดเล่นอีกเกม</b></p>`}`;
+  }
+};
+const crewCard = () => '<section class="card"><div class="crew" id="crew"></div></section>';
+
+const BIND = {
+  lobby() {
+    $('#share').onclick = async () => {
+      const text = `มาเล่นเกมส่งชื่อคำกัน ห้อง ${S.code}`;
+      try {
+        if (navigator.share) return await navigator.share({ title: 'เกมส่งชื่อคำ', text, url: link() });
+        await navigator.clipboard.writeText(`${text} ${link()}`); toast('คัดลอกลิงก์แล้ว ส่งให้เพื่อนได้เลย');
+      } catch (e) { if (e.name !== 'AbortError') toast(`บอกเลขห้อง ${S.code} ให้เพื่อนได้เลย`) }
+    };
+    const b = $('#start'); if (b) b.onclick = () => act('wg_start');
+  },
+  picking(fresh) {
+    if (!S.choices) return;
+    if (fresh) { beep(520); beep(780, .18, .12) }
+    app.querySelectorAll('[data-q]').forEach(b => b.onclick = () => act('wg_pick', { p_question: +b.dataset.q }));
+    $('#re').onclick = () => act('wg_reroll');
+  },
+  answering(fresh) {
+    if (fresh) { beep(660); beep(880, .2, .12) }
+    const f = $('#af'); if (!f) return;
+    const i = $('#ans'); i.value = draft; i.oninput = () => draft = i.value; i.focus({ preventScroll: true });
+    f.onsubmit = e => { e.preventDefault(); if (!draft.trim()) return toast('พิมพ์คำตอบก่อนนะ'); act('wg_answer', { p_text: draft }) };
+  },
+  judging() {
+    if (!isMe(S.picker)) return;
+    if (!groups) {
+      const m = new Map();
+      for (const a of S.answers) { if (!m.has(a.key)) m.set(a.key, { items: [], known: a.known, ok: a.known ? true : null }); m.get(a.key).items.push(a) }
+      groups = [...m.values()];
+    }
+    drawJudge();
+    $('#done').onclick = () => act('wg_judge', { p_groups: groups.map(g => ({ ids: g.items.map(a => a.id), ok: g.ok === true })) });
+  },
+  result(fresh) {
+    if (fresh) S.results.forEach((r, i) => beep(r.ok ? 340 + r.tier * 130 : 160, .25, i * .55));
+    const b = $('#next'); if (b) b.onclick = () => act('wg_next');
+  },
+  ended(fresh) {
+    if (fresh) [523, 659, 784, 1046].forEach((f, i) => beep(f, .3, i * .14));
+    const b = $('#start'); if (b) b.onclick = () => act('wg_start');
+  }
+};
+
+function drawJudge() {
+  const el = $('#jl');
+  el.innerHTML = (picked != null ? '<p class="note">แตะ “รวมตรงนี้” ที่คำซึ่งมีความหมายเดียวกัน</p>' : '') + groups.map((g, i) => {
+    const words = [...new Set(g.items.map(a => a.text))];
+    return `<div class="g ${g.ok === true ? 'yes' : g.ok === false ? 'no' : ''} ${picked === i ? 'sel' : ''}"><div><h3>${words.map(esc).join(' = ')}</h3>
+    <p class="small">${g.items.length > 1 ? `ตอบเหมือนกัน ${g.items.length} คน, ` : ''}${g.known ? 'มีในคลังคำตอบ' : 'ไม่มีในคลัง คุณตัดสินเลย'}</p></div>
+    <div class="yn"><button class="y" data-i="${i}" data-a="y" aria-pressed="${g.ok === true}">ผ่าน</button><button class="n" data-i="${i}" data-a="n" aria-pressed="${g.ok === false}">ไม่ผ่าน</button>
+    ${groups.length > 1 ? `<button data-i="${i}" data-a="m">${picked == null ? 'รวมคำ' : picked === i ? 'ยกเลิก' : 'รวมตรงนี้'}</button>` : ''}</div>
+    ${g.merged ? `<button class="quiet" data-i="${i}" data-a="s">แยกคำที่รวมไว้</button>` : ''}</div>`;
+  }).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i, g = groups[i];
+    if (b.dataset.a === 'y') g.ok = true;
+    if (b.dataset.a === 'n') g.ok = false;
+    if (b.dataset.a === 's') groups.splice(i, 1, ...g.merged);
+    if (b.dataset.a === 'm') {
+      if (picked == null) picked = i;
+      else if (picked === i) picked = null;
+      else {
+        const x = groups[picked];
+        groups[i] = { items: [...g.items, ...x.items], known: g.known || x.known, ok: g.ok ?? x.ok, merged: [...(g.merged || [g]), ...(x.merged || [x])] };
+        groups.splice(picked, 1); picked = null;
+      }
+    }
+    drawJudge();
+  });
+  const n = groups.filter(g => g.ok == null).length, d = $('#done');
+  d.disabled = n > 0; d.textContent = n ? `เหลืออีก ${n} คำที่ยังไม่ตัดสิน` : 'ยืนยันผลตรวจ';
+}
+
+// ---------- นาฬิกา ----------
+let auto = '';
+function frame() {
+  if (!S) return;
+  const left = Math.max(0, endAt - Date.now()), s = Math.ceil(left / 1000), c = $('#clock');
+  if (c) {
+    $('i', c).style.transform = `scaleX(${left / span})`; $('b', c).textContent = s; c.classList.toggle('hot', left < 6000);
+    if (S.phase === 'answering' && s <= 5 && s > 0 && s !== lastTick) { lastTick = s; beep(980, .06, 0, 'square') }
+  }
+  const a = $('#auto'); if (a) a.textContent = `ไปต่อเองใน ${s} วินาที`;
+  // หมดเวลาแล้วยังไม่กดส่ง: ส่งคำที่พิมพ์ค้างไว้ให้
+  if (S.phase === 'answering' && !left && draft.trim() && $('#af') && auto !== S.rid && !waiting.has('wg_answer')) { auto = S.rid; act('wg_answer', { p_text: draft }) }
+}
+setInterval(frame, 200);
+
+token ? (app.innerHTML = '<p class="center on-sun"><b>กำลังกลับเข้าห้อง</b></p>', sync()) : home();
+}
+</script>
+</body>
+</html>

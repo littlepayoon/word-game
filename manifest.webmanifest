@@ -1,0 +1,10 @@
+{
+  "name": "เกมส่งชื่อคำ",
+  "short_name": "ส่งชื่อคำ",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffc42e",
+  "theme_color": "#ffc42e",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
