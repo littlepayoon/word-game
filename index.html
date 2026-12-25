@@ -243,7 +243,7 @@ function home(msg) {
     <li>คำที่มีในคลังผ่านให้เลย ส่วนคำใหม่ คนถามเป็นคนตัดสินโดยไม่เห็นชื่อคนตอบ คำใหม่ที่เคยได้ผ่านครบ 3 รอบจะผ่านเองในครั้งต่อไป</li>
     <li>ตอบผ่านได้ 10 คะแนน บวกโบนัสตามว่าคำนั้นเคยมีคนตอบไปแล้วกี่ % ของทุกครั้งที่เล่นข้อนั้น</li></ul>
     <div class="tiers">${BONUS.map(([t, n], i) => `<div class="T${i + 1}"><span>${t}</span><span>${TIER[i + 1]}</span><span>+${n}</span></div>`).join('')}</div>
-    <ul><li>ถ้าไม่ซ้ำใครในห้อง ได้เพิ่มอีก 5</li><li>คำในคลังเริ่มนับที่คำละ 1 ครั้ง ช่วงแรก % จะได้ไม่แกว่ง ยิ่งเล่นเยอะ % ยิ่งแม่น</li></ul></details>`;
+    <ul><li>ถ้าไม่ซ้ำใครในห้อง ได้เพิ่มอีก 5</li><li>คำถามที่เพิ่งเริ่มเล่น ระบบนับให้ก่อนว่าคำในคลังเคยถูกตอบมาเท่า ๆ กัน % จะได้ไม่แกว่ง ยิ่งเล่นเยอะ % ยิ่งแม่น</li></ul></details>`;
   const upd = () => {
     app.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
     app.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === rounds));

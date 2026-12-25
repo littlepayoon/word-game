@@ -396,13 +396,13 @@ begin
     where x.id = c.answer_id;
 
   -- 2) คิดคะแนน: ตอบถูกได้ 10 + โบนัสตาม % ของคนที่เคยตอบคำนี้ + ไม่ซ้ำใครในห้องอีก 5
-  --    คำในคลังนับเริ่มที่คำละ 1 ครั้ง % จะได้ไม่แกว่งตอนข้อมูลยังน้อย
+  --    สมมติว่าคำในคลังเคยถูกตอบมาแล้วเท่า ๆ กัน รวมกันไม่เกิน 16 ครั้ง % จะได้ไม่แกว่งตอนข้อมูลยังน้อย ไม่ว่าคลังจะใหญ่แค่ไหน
   select coalesce(sum(times),0), count(*) filter (where seeded) into total, pool from wordgame.answers where question_id = q;
   select count(*) into approved from wordgame.submissions where round_id = m.round_id and ok;
   for a in select x.* from wordgame.answers x
       where x.id in (select answer_id from wordgame.submissions where round_id = m.round_id and ok) loop
     select count(*) into cnt from wordgame.submissions where round_id = m.round_id and answer_id = a.id;
-    pc := round(100.0 * (a.times + a.seeded::int) / (total + pool), 1);
+    pc := round(100.0 * (a.times + case when a.seeded then least(1, 16.0 / pool) else 0 end) / (total + least(pool, 16)), 1);
     t := case when pc >= 40 then 1 when pc >= 20 then 2 when pc >= 10 then 3 when pc >= 5 then 4 when pc >= 2 then 5 else 6 end;
     b := (array[0,5,10,20,35,50])[t];
     bn := case when cnt = 1 and approved > 1 then 5 else 0 end;
