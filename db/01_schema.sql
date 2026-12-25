@@ -319,7 +319,7 @@ end $$;
 create function public.wg_judge(p_token uuid, p_groups jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare p wordgame.players := wordgame.enter(p_token); m wordgame.rooms; q int; g jsonb;
-  a wordgame.answers; lbl text; isnew boolean; total int; cnt int; approved int; k int; t int; b int; bn int; pc numeric;
+  a wordgame.answers; lbl text; total int; pool int; cnt int; approved int; t int; b int; bn int; pc numeric;
 begin
   select * into m from wordgame.rooms where id = p.room_id;
   if m.phase <> 'judging' or m.picker_id <> p.id then return; end if;
@@ -335,8 +335,7 @@ begin
       join wordgame.answers x on x.id = l.answer_id
       where s.round_id = m.round_id and s.ok is null and s.id::text in (select jsonb_array_elements_text(g->'ids'))
       order by x.seeded desc, x.times desc, x.id limit 1;
-    isnew := a.id is null;
-    if isnew then
+    if a.id is null then
       select s.body into lbl from wordgame.submissions s
         where s.round_id = m.round_id and s.ok is null and s.id::text in (select jsonb_array_elements_text(g->'ids'))
         order by s.id limit 1;
@@ -344,8 +343,7 @@ begin
       insert into wordgame.answers(question_id, label) values (q, lbl) returning * into a;
       insert into wordgame.aliases values (q, wordgame.norm(lbl), a.id);
     end if;
-    -- tier -1 = คำใหม่ที่ยังไม่เคยมีในคลัง (ใช้ชั่วคราวในขั้นที่ 2)
-    update wordgame.submissions s set ok = true, answer_id = a.id, label = a.label, tier = case when isnew then -1 else 0 end
+    update wordgame.submissions s set ok = true, answer_id = a.id, label = a.label
       where s.round_id = m.round_id and s.ok is null and s.id::text in (select jsonb_array_elements_text(g->'ids'));
   end loop;
   update wordgame.submissions set ok = false where round_id = m.round_id and ok is null;
@@ -353,21 +351,18 @@ begin
     from (select answer_id, count(*) n from wordgame.submissions where round_id = m.round_id and ok group by 1) c
     where x.id = c.answer_id;
 
-  -- 2) คิดคะแนนจากความหายาก
-  select coalesce(sum(times),0) into total from wordgame.answers where question_id = q;
+  -- 2) คิดคะแนน: ตอบถูกได้ 10 + โบนัสตาม % ของคนที่เคยตอบคำนี้ + ไม่ซ้ำใครในห้องอีก 5
+  --    คำในคลังนับเริ่มที่คำละ 1 ครั้ง % จะได้ไม่แกว่งตอนข้อมูลยังน้อย
+  select coalesce(sum(times),0), count(*) filter (where seeded) into total, pool from wordgame.answers where question_id = q;
   select count(*) into approved from wordgame.submissions where round_id = m.round_id and ok;
   for a in select x.* from wordgame.answers x
       where x.id in (select answer_id from wordgame.submissions where round_id = m.round_id and ok) loop
-    select count(*), min(tier) into cnt, k from wordgame.submissions where round_id = m.round_id and answer_id = a.id;
-    pc := round(100.0 * a.times / total, 1);
-    if total >= 50 then
-      t := case when pc >= 12 then 1 when pc >= 4 then 2 when pc > 1 then 3 when pc > 0.3 then 4 else 5 end;
-    else -- สถิติยังน้อย: ดูว่าซ้ำกันในห้องไหม และเป็นคำที่คลังไม่เคยมีไหม
-      t := case when cnt > 1 then 1 when k = -1 then 3 else 2 end;
-    end if;
-    b := (array[10,30,60,90,130])[t];
-    bn := case when cnt = 1 and approved > 1 then 10 else 0 end;
-    update wordgame.submissions set tier = t, pct = pc, sample = total, base = b, bonus = bn, points = b + bn
+    select count(*) into cnt from wordgame.submissions where round_id = m.round_id and answer_id = a.id;
+    pc := round(100.0 * (a.times + a.seeded::int) / (total + pool), 1);
+    t := case when pc >= 40 then 1 when pc >= 20 then 2 when pc >= 10 then 3 when pc >= 5 then 4 when pc >= 2 then 5 else 6 end;
+    b := (array[0,5,10,20,35,50])[t];
+    bn := case when cnt = 1 and approved > 1 then 5 else 0 end;
+    update wordgame.submissions set tier = t, pct = pc, sample = total, base = b, bonus = bn, points = 10 + b + bn
       where round_id = m.round_id and answer_id = a.id;
   end loop;
   update wordgame.players x set score = x.score + s.points

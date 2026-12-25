@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600;700&family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--sun:#ffc42e;--ink:#24123f;--pink:#ff3f7a;--sky:#36b6f0;--leaf:#2fbf71;--paper:#fffdf6;--mute:#6b5c80;
---t1:#c9c4d1;--t2:#6fe08c;--t3:#5cb8ff;--t4:#c08bff;--t5:#ffb01f}
+--t1:#c9c4d1;--t2:#fff07a;--t3:#6fe08c;--t4:#5cb8ff;--t5:#c08bff;--t6:#ffb01f}
 *{box-sizing:border-box;min-width:0}
 svg{overflow:visible}
 [hidden]{display:none!important}
@@ -94,7 +94,8 @@ label{display:grid;gap:6px;font-weight:600}
 .r .small{font-size:14px;line-height:1.35}
 .pt{min-width:86px;text-align:center;border:3px solid var(--ink);border-radius:13px;padding:3px 8px;font:600 14px/1.25 Mitr}
 .pt strong{display:block;font-size:22px;line-height:1.1}
-.T0{background:#fff}.T1{background:var(--t1)}.T2{background:var(--t2)}.T3{background:var(--t3)}.T4{background:var(--t4)}.T5{background:var(--t5)}
+.T0{background:#fff}.T1{background:var(--t1)}.T2{background:var(--t2)}.T3{background:var(--t3)}.T4{background:var(--t4)}.T5{background:var(--t5)}.T6{background:var(--t6)}
+.tiers{display:grid;gap:6px;margin:6px 0 12px}.tiers div{display:grid;grid-template-columns:1fr 1fr 56px;gap:8px;border:2px solid var(--ink);border-radius:10px;padding:4px 12px;font-weight:600}.tiers div>:last-child{text-align:right}
 .r.bad b{text-decoration:line-through;color:var(--mute)}
 /* อันดับ */
 .rank{display:grid;gap:8px}
@@ -127,7 +128,9 @@ const store = {
   get(k) { try { return localStorage.getItem('wg_' + k) } catch { return null } },
   set(k, v) { try { v == null ? localStorage.removeItem('wg_' + k) : localStorage.setItem('wg_' + k, v) } catch {} }
 };
-const TIER = ['ไม่ผ่าน', 'ธรรมดา', 'ไม่ธรรมดา', 'หายาก', 'แรร์', 'ตำนาน'];
+// ต้องตรงกับ wg_judge ในฐานข้อมูล
+const TIER = ['ไม่ผ่าน', 'ทั่วไป', 'ธรรมดา', 'ไม่ธรรมดา', 'หายาก', 'แรร์', 'ตำนาน'];
+const BONUS = [['40% ขึ้นไป', 0], ['20 ถึง 40%', 5], ['10 ถึง 20%', 10], ['5 ถึง 10%', 20], ['2 ถึง 5%', 35], ['ไม่ถึง 2%', 50]];
 const LET = [...'กขคงจฉชซญดตถทนบปผฝพฟมยรลวสหอฮ'], COL = ['#ff7aa2', '#5cc8ff', '#7fe08a', '#c79bff', '#ff9a4d', '#4fdccb', '#fff07a', '#ff8f8f', '#9db4ff', '#d3ee5e', '#ffb3e6', '#b9c4d6'];
 
 let token = store.get('token'), S = null, shown = '', endAt = 0, span = 1, draft = '', groups = null, picked = null, timer = 0, lastTick = 0, errs = 0, epoch = 0;
@@ -148,7 +151,7 @@ const bubble = (x, y, w, t, pts, fill) => `<g transform="translate(${x} ${y})"><
 const HERO = `<svg viewBox="0 0 480 232" role="img" aria-label="ตัวการ์ตูนตัวอักษรไทยสามตัวแข่งกันตอบคำถาม">
   <g stroke="#ffd96b" stroke-width="26">${[...Array(9)].map((_, i) => { const a = Math.PI * (i / 8); return `<path d="M240 232L${(240 - 420 * Math.cos(a)).toFixed()} ${(232 - 420 * Math.sin(a)).toFixed()}"/>` }).join('')}</g>
   <path d="M0 232V196Q120 160 240 186T480 180V232Z" fill="#2fbf71" stroke="#24123f" stroke-width="4"/>
-  ${bubble(14, 26, 122, 'ห่วงยาง', '+10', '#c9c4d1')}${bubble(172, 4, 136, 'ลูกบอลชายหาด', '+40', '#6fe08c')}${bubble(344, 26, 122, 'แม่ยาย', '+140', '#ffb01f')}
+  ${bubble(14, 26, 122, 'ห่วงยาง', '+10', '#c9c4d1')}${bubble(172, 4, 136, 'ลูกบอลชายหาด', '+25', '#6fe08c')}${bubble(344, 26, 122, 'แม่ยาย', '+65', '#ffb01f')}
   ${mascot(0, 25, 108, 'hop')}${mascot(1, 190, 92, 'hop')}${mascot(4, 355, 108, 'hop')}</svg>`;
 
 // ---------- เสียง ----------
@@ -234,7 +237,9 @@ function home(msg) {
   <details class="card"><summary>วิธีเล่น</summary><ul>
     <li>แต่ละรอบมีคนหนึ่งเลือกคำถามจากคลัง คนที่เหลือมีเวลาตอบ 30 วินาที คนละ 1 คำตอบ</li>
     <li>คนเลือกคำถามเป็นคนตรวจว่าผ่านหรือไม่ โดยไม่เห็นชื่อคนตอบ</li>
-    <li>ยิ่งเป็นคำที่คนไม่ค่อยตอบ ยิ่งได้คะแนนเยอะ และถ้าไม่ซ้ำใครในห้องได้เพิ่มอีก 10</li></ul></details>`;
+    <li>ตอบผ่านได้ 10 คะแนน บวกโบนัสตามว่าคำนั้นเคยมีคนตอบไปแล้วกี่ % ของทุกครั้งที่เล่นข้อนั้น</li></ul>
+    <div class="tiers">${BONUS.map(([t, n], i) => `<div class="T${i + 1}"><span>${t}</span><span>${TIER[i + 1]}</span><span>+${n}</span></div>`).join('')}</div>
+    <ul><li>ถ้าไม่ซ้ำใครในห้อง ได้เพิ่มอีก 5</li><li>คำในคลังเริ่มนับที่คำละ 1 ครั้ง ช่วงแรก % จะได้ไม่แกว่ง ยิ่งเล่นเยอะ % ยิ่งแม่น</li></ul></details>`;
   const upd = () => {
     app.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
     app.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === rounds));
@@ -325,10 +330,10 @@ const VIEW = {
     return `<section class="card"><p class="small">เฉลยรอบ ${S.round}</p><h2>${esc(S.question)}</h2><div class="res">${S.results.map((r, i) => {
       const alias = r.ok && r.label !== r.text ? ` นับเป็น “${esc(r.label)}”` : '';
       return `<div class="r ${isMe(r.player) ? 'me' : ''} ${r.ok ? '' : 'bad'}" style="animation-delay:${i * .55}s">${avatar(P(r.player))}<div><span class="small">${esc(P(r.player).name)}${isMe(r.player) ? ' (คุณ)' : ''}</span><b>${esc(r.text)}</b>
-        <span class="small">${r.ok ? `คนตอบคำนี้ ${+r.pct}% จาก ${+r.sample} ครั้ง${r.bonus ? `, ไม่ซ้ำใคร +${+r.bonus}` : ''}${alias}` : 'คนตรวจไม่ให้ผ่าน'}</span></div><div class="pt T${r.ok ? +r.tier : 0}">${TIER[r.ok ? r.tier : 0]}<strong>+${+r.points}</strong></div></div>`;
+        <span class="small">${r.ok ? `คนตอบคำนี้ ${+r.pct}% โบนัส +${r.points - 10 - r.bonus}${r.bonus ? `, ไม่ซ้ำใคร +${+r.bonus}` : ''}${alias}` : 'คนตรวจไม่ให้ผ่าน'}</span></div><div class="pt T${r.ok ? +r.tier : 0}">${TIER[r.ok ? r.tier : 0]}<strong>+${+r.points}</strong></div></div>`;
     }).join('') || '<p>รอบนี้ไม่มีใครตอบทันเลย</p>'}</div>
     ${none.length && S.results.length ? `<p class="small">ไม่ได้ตอบ: ${none.map(p => esc(p.name)).join(', ')}</p>` : ''}
-    ${smp ? `<p class="small">${smp < 50 ? `ข้อนี้เพิ่งมีคำตอบสะสม ${+smp} ครั้ง ตอนนี้จึงดูจากความซ้ำในห้องและคลังคำตอบก่อน ครบ 50 ครั้งจะใช้ % เต็มตัว` : `คิด % จากคำตอบสะสม ${+smp} ครั้งทุกเกม`}</p>` : ''}</section>
+    ${smp ? `<p class="small">ตอบผ่านได้ 10 บวกโบนัส ข้อนี้มีคำตอบที่ผ่านแล้วรวม ${+smp} ครั้งจากทุกเกม</p>` : ''}</section>
     ${can ? `<button class="go" id="next">${S.round >= S.rounds ? 'ดูสรุปคะแนน' : 'รอบต่อไป'}</button>` : ''}<p class="center on-sun small" id="auto"></p>
     <section class="card"><h3>คะแนนตอนนี้</h3>${rankRows(ranking())}</section>`;
   },
@@ -377,7 +382,7 @@ const BIND = {
     $('#done').onclick = () => act('wg_judge', { p_groups: groups.map(g => ({ ids: g.items.map(a => a.id), ok: g.ok === true })) });
   },
   result(fresh) {
-    if (fresh) S.results.forEach((r, i) => beep(r.ok ? 340 + r.tier * 130 : 160, .25, i * .55));
+    if (fresh) S.results.forEach((r, i) => beep(r.ok ? 340 + r.tier * 110 : 160, .25, i * .55));
     const b = $('#next'); if (b) b.onclick = () => act('wg_next');
   },
   ended(fresh) {
