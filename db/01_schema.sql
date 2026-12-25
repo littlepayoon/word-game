@@ -16,7 +16,8 @@ create table wordgame.answers (
   question_id int not null references wordgame.questions(id) on delete cascade,
   label text not null,
   seeded boolean not null default false,
-  times int not null default 0
+  times int not null default 0,
+  approvals int not null default 0 -- จำนวนรอบที่คนตั้งคำถามกดให้ผ่าน (นับรอบละ 1)
 );
 create index on wordgame.answers(question_id);
 
@@ -111,6 +112,11 @@ create function wordgame.is_on(p wordgame.players) returns boolean language sql 
   select not p.has_left and p.seen_at > now() - interval '40 seconds'
 $$;
 
+-- คำที่ผ่านได้เลยไม่ต้องตรวจ: คำในคลังเดิม หรือคำใหม่ที่เคยถูกกดให้ผ่านมาแล้ว 3 รอบ
+create function wordgame.trusted(a wordgame.answers) returns boolean language sql immutable set search_path = '' as $$
+  select coalesce(a.seeded or a.approvals >= 3, false)
+$$;
+
 create function wordgame.pick_choices(r uuid) returns int[] language sql volatile set search_path = '' as $$
   select array(
     select q.id from wordgame.questions q where q.active
@@ -169,10 +175,17 @@ end $$;
 
 create function wordgame.close_answers(r uuid) returns void language plpgsql set search_path = '' as $$
 begin
-  if exists(select 1 from wordgame.submissions s join wordgame.rooms m on m.round_id = s.round_id where m.id = r) then
-    perform wordgame.set_phase(r, 'judging', 120);
-  else
+  if not exists(select 1 from wordgame.submissions s join wordgame.rooms m on m.round_id = s.round_id where m.id = r) then
     perform wordgame.set_phase(r, 'result', 25);
+  elsif exists(select 1 from wordgame.rooms m
+      join wordgame.rounds d on d.id = m.round_id
+      join wordgame.submissions s on s.round_id = d.id
+      left join wordgame.aliases l on l.question_id = d.question_id and l.norm = wordgame.norm(s.body)
+      left join wordgame.answers x on x.id = l.answer_id
+      where m.id = r and wordgame.trusted(x) is not true) then
+    perform wordgame.set_phase(r, 'judging', 120);
+  else -- ทุกคำผ่านอัตโนมัติ ไม่มีอะไรให้ตรวจ
+    perform wordgame.score_round(r, '[]');
   end if;
 end $$;
 
@@ -315,16 +328,13 @@ begin
   perform wordgame.tick(m.id);
 end $$;
 
+-- ปิดผลตรวจและคิดคะแนนของรอบปัจจุบัน
 -- p_groups: [{"ids": ["..."], "ok": true}] คำตอบที่อยู่กลุ่มเดียวกันนับเป็นคำเดียวกัน
-create function public.wg_judge(p_token uuid, p_groups jsonb) returns void
-language plpgsql security definer set search_path = '' as $$
-declare p wordgame.players := wordgame.enter(p_token); m wordgame.rooms; q int; g jsonb;
+create function wordgame.score_round(r uuid, p_groups jsonb) returns void language plpgsql set search_path = '' as $$
+declare m wordgame.rooms; q int; g jsonb;
   a wordgame.answers; lbl text; total int; pool int; cnt int; approved int; t int; b int; bn int; pc numeric;
 begin
-  select * into m from wordgame.rooms where id = p.room_id;
-  if m.phase <> 'judging' or m.picker_id <> p.id then return; end if;
-  if jsonb_typeof(p_groups) is distinct from 'array' or jsonb_array_length(p_groups) > 12 then
-    raise exception 'WG:ข้อมูลการตรวจไม่ถูกต้อง'; end if;
+  select * into m from wordgame.rooms where id = r;
   select question_id into q from wordgame.rounds where id = m.round_id;
 
   -- 1) ผูกแต่ละกลุ่มเข้ากับคำในคลัง ถ้าไม่มีให้เพิ่มคำใหม่
@@ -334,7 +344,7 @@ begin
       join wordgame.aliases l on l.question_id = q and l.norm = wordgame.norm(s.body)
       join wordgame.answers x on x.id = l.answer_id
       where s.round_id = m.round_id and s.ok is null and s.id::text in (select jsonb_array_elements_text(g->'ids'))
-      order by x.seeded desc, x.times desc, x.id limit 1;
+      order by wordgame.trusted(x) desc, x.times desc, x.id limit 1;
     if a.id is null then
       select s.body into lbl from wordgame.submissions s
         where s.round_id = m.round_id and s.ok is null and s.id::text in (select jsonb_array_elements_text(g->'ids'))
@@ -346,6 +356,12 @@ begin
     update wordgame.submissions s set ok = true, answer_id = a.id, label = a.label
       where s.round_id = m.round_id and s.ok is null and s.id::text in (select jsonb_array_elements_text(g->'ids'));
   end loop;
+  update wordgame.answers set approvals = approvals + 1
+    where not seeded and id in (select answer_id from wordgame.submissions where round_id = m.round_id and ok);
+  -- คำที่ผ่านอัตโนมัติ ไม่ว่าคนตรวจจะส่งมาว่าอย่างไร
+  update wordgame.submissions s set ok = true, answer_id = x.id, label = x.label
+    from wordgame.aliases l join wordgame.answers x on x.id = l.answer_id
+    where s.round_id = m.round_id and s.ok is null and l.question_id = q and l.norm = wordgame.norm(s.body) and wordgame.trusted(x);
   update wordgame.submissions set ok = false where round_id = m.round_id and ok is null;
   update wordgame.answers x set times = x.times + c.n
     from (select answer_id, count(*) n from wordgame.submissions where round_id = m.round_id and ok group by 1) c
@@ -368,6 +384,17 @@ begin
   update wordgame.players x set score = x.score + s.points
     from wordgame.submissions s where s.round_id = m.round_id and s.player_id = x.id;
   perform wordgame.set_phase(m.id, 'result', 25);
+end $$;
+
+create function public.wg_judge(p_token uuid, p_groups jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare p wordgame.players := wordgame.enter(p_token); m wordgame.rooms;
+begin
+  select * into m from wordgame.rooms where id = p.room_id;
+  if m.phase <> 'judging' or m.picker_id <> p.id then return; end if;
+  if jsonb_typeof(p_groups) is distinct from 'array' or jsonb_array_length(p_groups) > 12 then
+    raise exception 'WG:ข้อมูลการตรวจไม่ถูกต้อง'; end if;
+  perform wordgame.score_round(m.id, p_groups);
 end $$;
 
 create function public.wg_next(p_token uuid) returns void
@@ -417,7 +444,7 @@ begin
     o := o || jsonb_build_object('mine', (select body from wordgame.submissions where round_id = m.round_id and player_id = p.id));
   elsif m.phase = 'judging' then -- ไม่ส่งชื่อเจ้าของคำตอบ คนตรวจจะได้ไม่ลำเอียง
     o := o || jsonb_build_object('answers', (select jsonb_agg(jsonb_build_object('id', s.id, 'text', s.body,
-        'key', coalesce(l.answer_id::text, 'n' || wordgame.norm(s.body)), 'known', x.label) order by s.id)
+        'key', coalesce(l.answer_id::text, 'n' || wordgame.norm(s.body)), 'known', x.label, 'auto', wordgame.trusted(x)) order by s.id)
       from wordgame.submissions s
       left join wordgame.aliases l on l.question_id = q.id and l.norm = wordgame.norm(s.body)
       left join wordgame.answers x on x.id = l.answer_id
