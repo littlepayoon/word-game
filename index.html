@@ -167,6 +167,71 @@ function beep(f, d = .12, at = 0, type = 'triangle') {
   } catch {}
 }
 
+// ---------- เพลงประกอบ (สร้างเสียงในเครื่อง ไม่มีไฟล์เพลง) ----------
+const hz = n => 440 * 2 ** ((n - 69) / 12); // เลขโน้ต MIDI
+const CUTE = { // ช่องละครึ่งจังหวะ 8 ห้อง, 0 = เว้น
+  tune: [76,0,79,0,81,79,76,0, 72,0,76,0,81,0,76,0, 77,0,81,0,84,81,77,0, 74,0,79,0,83,0,79,0,
+    76,79,76,0,84,0,79,0, 81,0,76,0,72,74,76,0, 77,0,81,0,79,0,71,0, 72,0,76,79,84,0,0,0],
+  chords: [[48,64,67],[45,60,64],[41,57,60],[43,59,62],[48,64,67],[45,60,64],[43,59,65],[48,64,67]]
+};
+const TENSE = [38,38,39,38,41,38,39,38, 38,38,39,38,44,43,41,39];
+let song = null, tapped = false, noise = null, rang = '';
+function tone(out, f, t, d, vol, type = 'triangle', to) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g).connect(out); o.start(t); o.stop(t + d + .02);
+}
+function hat(out, t, vol) {
+  if (noise?.sampleRate !== ac.sampleRate) { noise = ac.createBuffer(1, ac.sampleRate / 10, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1 }
+  const b = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  b.buffer = noise; f.type = 'highpass'; f.frequency.value = 7000; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + .05);
+  b.connect(f).connect(g).connect(out); b.start(t); b.stop(t + .06);
+}
+// แต่ละเพลง: เล่นช่องที่ i ตอนเวลา t แล้วคืนความยาวช่อง (วินาที) / left = เวลาตอบที่เหลือเป็นวินาที
+const SONG = {
+  cute(out, i, t) {
+    const n = i % 64, k = n % 8, c = CUTE.chords[n >> 3], m = CUTE.tune[n];
+    if (m) { tone(out, hz(m), t, .34, .11); tone(out, hz(m + 12), t, .16, .025, 'sine') }
+    if (k === 0) tone(out, hz(c[0]), t, .4, .12); if (k === 4) tone(out, hz(c[0] + 7), t, .3, .09);
+    if (k % 4 === 2) { tone(out, hz(c[1]), t, .13, .04, 'square'); tone(out, hz(c[2]), t, .13, .04, 'square') }
+    if (k % 2) hat(out, t, .025);
+    return .24;
+  },
+  tense(out, i, t, left) { // ยิ่งใกล้หมดเวลายิ่งเร็วและเสียงสูงขึ้น
+    const p = Math.min(1, Math.max(0, 1 - left / 30)), up = left < 10 ? 2 : left < 20 ? 1 : 0, k = i % 4;
+    if (k % 2 === 0) { const b = TENSE[(i >> 1) % 16] + up; tone(out, hz(b), t, .17, .1, 'sawtooth'); tone(out, hz(b + 12), t, .12, .05, 'square') }
+    if (k === 0) tone(out, 130, t, .16, .3, 'sine', 45);
+    hat(out, t, k === 2 ? .06 : .02 + .03 * p);
+    if (i % 16 === 0) { tone(out, hz(74 + up), t, .7, .035, 'sawtooth'); tone(out, hz(80 + up), t, .7, .03, 'sawtooth') }
+    if (left < 10 && k !== 1) tone(out, hz([86, 0, 87, 89][k] + up), t, .08, .035, 'square');
+    return 60 / (112 + 58 * p) / 4;
+  }
+};
+function music(want, left) {
+  if (mute || document.hidden || !tapped) want = null;
+  if (song && song.kind !== want) { const g = song.out.gain, o = song.out; g.cancelScheduledValues(0); g.setTargetAtTime(0, ac.currentTime, .06); setTimeout(() => o.disconnect(), 900); song = null }
+  if (!want) return;
+  try {
+    ac ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state !== 'running') return void ac.resume();
+    if (!song) { const out = ac.createGain(); out.gain.value = want === 'cute' ? 1.6 : 1.4; out.connect(ac.destination); song = { kind: want, out, i: 0, at: ac.currentTime + .05 } }
+    if (song.at < ac.currentTime) song.at = ac.currentTime + .03; // เครื่องหน่วงไปชั่วครู่ ไม่ต้องไล่เล่นย้อนหลัง
+    while (song.at < ac.currentTime + .45) song.at += SONG[want](song.out, song.i++, song.at, left - (song.at - ac.currentTime));
+  } catch {}
+}
+function bell() {
+  if (mute || !tapped || document.hidden) return;
+  try { [0, .42].forEach(w => [[1, .2, 2.4], [2.01, .12, 1.7], [2.76, .09, 1.2], [4.07, .05, .8], [5.4, .03, .4]].forEach(([m, v, d]) => tone(ac.destination, 620 * m, ac.currentTime + w, d, v, 'sine'))) } catch {}
+}
+// มือถือให้เล่นเสียงได้หลังแตะจอครั้งแรกเท่านั้น
+['pointerup', 'touchend', 'click', 'keydown'].forEach(e => addEventListener(e, () => {
+  tapped = true;
+  if (!mute) try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume() } catch {}
+}, { capture: true, passive: true }));
+const muteBtn = () => `<button type="button" id="mute">${mute ? 'เปิดเสียง' : 'ปิดเสียง'}</button>`;
+const bindMute = () => $('#mute').onclick = e => { mute = !mute; store.set('mute', mute ? '1' : null); e.target.textContent = mute ? 'เปิดเสียง' : 'ปิดเสียง'; beep(600); frame() };
+
 // ---------- ติดต่อฐานข้อมูล ----------
 async function rpc(fn, body) {
   let res;
@@ -207,7 +272,10 @@ async function sync() {
     const d = await rpc('wg_state', { p_token: token, p_v: ++polls % 8 ? S?.v ?? 0 : 0 });
     if (my !== epoch) return;
     errs = 0;
-    if (!d.same) { S = d; endAt = Date.now() + d.left_ms; paint() }
+    if (!d.same) {
+      // เครื่องอื่นปิดข้อนี้ก่อนนาฬิกาเราหมดนิดเดียว ก็นับว่าหมดเวลา
+      if (S?.phase === 'answering' && d.phase !== 'answering' && rang === S.rid) { rang = ''; if (endAt - Date.now() < 1000) bell() }
+      S = d; endAt = Date.now() + d.left_ms; paint() }
   } catch (e) {
     if (my !== epoch) return;
     if (e.gone) return home('ห้องนี้ปิดแล้ว หรือคุณออกจากห้องไปแล้ว');
@@ -216,7 +284,7 @@ async function sync() {
   const live = S && !['lobby', 'ended'].includes(S.phase);
   timer = setTimeout(sync, document.hidden ? 8000 : errs ? 3000 : live ? 1300 : 2000);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) sync() });
+document.addEventListener('visibilitychange', () => { frame(); if (!document.hidden) sync() });
 
 // ---------- หน้าแรก ----------
 const perMode = { false: 2, true: 5 }; // จำนวนรอบเริ่มต้นของแต่ละโหมด
@@ -225,7 +293,7 @@ function home(msg) {
   token = null; S = null; shown = ''; draft = ''; groups = null; epoch++; clearTimeout(timer); store.set('token', null);
   const code = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '').slice(0, 4);
   if (code) mode = 'join';
-  app.innerHTML = `<section class="hero"><h1>เกมส่งชื่อคำ</h1><p>ตอบให้ถูก แต่อย่าให้เหมือนใคร</p>${HERO}</section>
+  app.innerHTML = `<div class="bar"><span class="grow"></span>${muteBtn()}</div><section class="hero"><h1>เกมส่งชื่อคำ</h1><p>ตอบให้ถูก แต่อย่าให้เหมือนใคร</p>${HERO}</section>
   <form class="card" id="f">
     <label>ชื่อผู้เล่น<input id="name" maxlength="16" autocomplete="nickname" placeholder="เพื่อนเรียกคุณว่าอะไร" value="${esc(store.get('name'))}"></label>
     <div class="seg"><button type="button" data-m="create">สร้างห้อง</button><button type="button" data-m="join">เข้าห้องเพื่อน</button></div>
@@ -278,7 +346,7 @@ function home(msg) {
       token = d.token; store.set('token', token); S = null; sync();
     } catch (err) { toast(err.message); go.disabled = false }
   };
-  setMode();
+  setMode(); bindMute();
   if (msg) toast(msg);
 }
 
@@ -288,7 +356,7 @@ const isMe = id => id === S.me;
 const nm = id => isMe(id) ? 'คุณ' : esc(P(id).name);
 const clock = '<div class="clock" id="clock"><div class="track"><i></i></div><b role="timer"></b></div>';
 const top_ = () => `<div class="bar"><span class="pill">ห้อง ${S.code}</span>${S.phase === 'lobby' ? '' : `<span class="pill">รอบ ${S.round}/${S.rounds}</span>`}<span class="grow"></span>
-  <button id="mute">${mute ? 'เปิดเสียง' : 'ปิดเสียง'}</button><button id="leave">ออก</button></div>${S.phase === 'lobby' ? '' : '<p class="center on-sun small" id="turn"></p>'}`;
+  ${muteBtn()}<button id="leave">ออก</button></div>${S.phase === 'lobby' ? '' : '<p class="center on-sun small" id="turn"></p>'}`;
 const crewHTML = () => S.players.filter(p => !p.gone).map(p => {
   const t = S.phase === 'lobby' ? (p.id === S.host ? '<i class="tag">เจ้าของห้อง</i>' : '')
     : p.id === S.picker && S.phase !== 'ended' ? '<i class="tag">คนถาม</i>' : S.phase === 'answering' && p.sent ? '<i class="tag ok">ส่งแล้ว</i>' : '';
@@ -309,7 +377,7 @@ function paint() {
     if (phaseNew) { span = Math.max(S.left_ms, { answering: 30000, picking: 60000, judging: S.phase === 'judging' && S.answers.every(a => a.auto) ? 20000 : 120000, result: 25000 }[S.phase] || 1); if (S.phase !== 'answering') draft = ''; find = ''; bank = null; if (S.phase === 'judging') { groups = null; picked = null } }
     app.innerHTML = top_() + VIEW[S.phase]();
     $('#leave').onclick = leave;
-    $('#mute').onclick = e => { mute = !mute; store.set('mute', mute ? '1' : null); e.target.textContent = mute ? 'เปิดเสียง' : 'ปิดเสียง'; beep(600) };
+    bindMute();
     BIND[S.phase]?.(phaseNew);
     if (phaseNew) scrollTo(0, 0);
   }
@@ -481,12 +549,14 @@ function drawJudge() {
 // ---------- นาฬิกา ----------
 let auto = '';
 function frame() {
-  if (!S) return;
+  if (!S) return music(token ? null : 'cute');
   const left = Math.max(0, endAt - Date.now()), s = Math.ceil(left / 1000), c = $('#clock');
   if (c) {
     $('i', c).style.transform = `scaleX(${left / span})`; $('b', c).textContent = s; c.classList.toggle('hot', left < 6000);
     if (S.phase === 'answering' && s <= 5 && s > 0 && s !== lastTick) { lastTick = s; beep(980, .06, 0, 'square') }
   }
+  music(S.phase === 'lobby' ? 'cute' : S.phase === 'answering' && left ? 'tense' : null, left / 1000);
+  if (S.phase === 'answering') { if (left) rang = S.rid; else if (rang === S.rid) { rang = ''; bell() } }
   const a = $('#auto'); if (a) a.textContent = `ไปต่อเองใน ${s} วินาที`;
   // หมดเวลาแล้วยังไม่กดส่ง: ส่งคำที่พิมพ์ค้างไว้ให้
   if (S.phase === 'answering' && !left && draft.trim() && $('#af') && auto !== S.rid && !waiting.has('wg_answer')) { auto = S.rid; act('wg_answer', { p_text: draft }) }
