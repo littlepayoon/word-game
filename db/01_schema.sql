@@ -116,7 +116,7 @@ create function wordgame.is_on(p wordgame.players) returns boolean language sql 
   select not p.has_left and p.seen_at > now() - interval '40 seconds'
 $$;
 
--- คำที่ผ่านได้เลยไม่ต้องตรวจ: คำในคลังเดิม หรือคำใหม่ที่เคยถูกกดให้ผ่านมาแล้ว 3 รอบ
+-- คำที่ให้ผ่านไว้ก่อน (คนตรวจยังกดไม่ผ่านได้): คำในคลังเดิม หรือคำใหม่ที่เคยถูกกดให้ผ่านมาแล้ว 3 รอบ
 create function wordgame.trusted(a wordgame.answers) returns boolean language sql immutable set search_path = '' as $$
   select coalesce(a.seeded or a.approvals >= 3, false)
 $$;
@@ -194,19 +194,23 @@ begin
   perform wordgame.set_phase(r, 'answering', 30);
 end $$;
 
+-- คำตอบของข้อนี้เป็นคำที่ผ่านไว้ก่อนแล้วทั้งหมด คนตรวจแค่ดูว่าจะค้านคำไหนไหม
+create function wordgame.all_trusted(rid uuid) returns boolean language sql stable set search_path = '' as $$
+  select not exists(select 1 from wordgame.rounds d
+    join wordgame.submissions s on s.round_id = d.id
+    left join wordgame.aliases l on l.question_id = d.question_id and l.norm = wordgame.norm(s.body)
+    left join wordgame.answers x on x.id = l.answer_id
+    where d.id = rid and wordgame.trusted(x) is not true)
+$$;
+
 create function wordgame.close_answers(r uuid) returns void language plpgsql set search_path = '' as $$
+declare rid uuid;
 begin
-  if not exists(select 1 from wordgame.submissions s join wordgame.rooms m on m.round_id = s.round_id where m.id = r) then
+  select round_id into rid from wordgame.rooms where id = r;
+  if not exists(select 1 from wordgame.submissions where round_id = rid) then
     perform wordgame.set_phase(r, 'result', 25);
-  elsif exists(select 1 from wordgame.rooms m
-      join wordgame.rounds d on d.id = m.round_id
-      join wordgame.submissions s on s.round_id = d.id
-      left join wordgame.aliases l on l.question_id = d.question_id and l.norm = wordgame.norm(s.body)
-      left join wordgame.answers x on x.id = l.answer_id
-      where m.id = r and wordgame.trusted(x) is not true) then
-    perform wordgame.set_phase(r, 'judging', 120);
-  else -- ทุกคำผ่านอัตโนมัติ ไม่มีอะไรให้ตรวจ
-    perform wordgame.score_round(r, '[]');
+  else
+    perform wordgame.set_phase(r, 'judging', case when wordgame.all_trusted(rid) then 20 else 120 end);
   end if;
 end $$;
 
@@ -224,7 +228,9 @@ begin
   if m.phase in ('lobby','ended') then return; end if;
   select * into pk from wordgame.players where id = m.picker_id;
 
-  if m.phase in ('picking','judging') and not wordgame.is_on(pk) then
+  if m.phase = 'judging' and (now() > m.deadline + interval '2 seconds' or not wordgame.is_on(pk)) and wordgame.all_trusted(m.round_id) then
+    perform wordgame.score_round(r, '[]'); -- ไม่มีใครค้าน ผ่านทั้งหมด
+  elsif m.phase in ('picking','judging') and not wordgame.is_on(pk) then
     if m.phase = 'picking' then -- ยังไม่ได้ถาม ถ้ากลับมาทันในรอบนี้จะได้ถาม
       update wordgame.players set asked_round = m.round_no - 1 where id = pk.id;
     end if;
@@ -232,7 +238,7 @@ begin
     perform wordgame.next_turn(r, false);
   elsif m.phase = 'picking' and now() > m.deadline then
     perform wordgame.begin_round(r, m.choices[1]);
-  elsif m.phase = 'judging' and now() > m.deadline then
+  elsif m.phase = 'judging' and now() > m.deadline + interval '2 seconds' then
     update wordgame.rooms set notice = pk.name || ' ตรวจไม่ทัน ข้อนี้ไม่คิดคะแนน' where id = r;
     perform wordgame.next_turn(r, false);
   elsif m.phase = 'answering' and (now() > m.deadline + interval '2 seconds' or (
@@ -379,6 +385,10 @@ begin
 
   -- 1) ผูกแต่ละกลุ่มเข้ากับคำในคลัง ถ้าไม่มีให้เพิ่มคำใหม่
   for g in select * from jsonb_array_elements(p_groups) loop
+    if (g->>'ok')::boolean is false then -- คนตรวจกดไม่ผ่านได้ทุกคำ รวมถึงคำในคลัง
+      update wordgame.submissions s set ok = false
+        where s.round_id = m.round_id and s.ok is null and s.id::text in (select jsonb_array_elements_text(g->'ids'));
+    end if;
     continue when (g->>'ok')::boolean is not true;
     select x.* into a from wordgame.submissions s
       join wordgame.aliases l on l.question_id = q and l.norm = wordgame.norm(s.body)
@@ -398,7 +408,7 @@ begin
   end loop;
   update wordgame.answers set approvals = approvals + 1
     where not seeded and id in (select answer_id from wordgame.submissions where round_id = m.round_id and ok);
-  -- คำที่ผ่านอัตโนมัติ ไม่ว่าคนตรวจจะส่งมาว่าอย่างไร
+  -- คำในคลังที่คนตรวจไม่ได้ค้าน ผ่านให้เลย
   update wordgame.submissions s set ok = true, answer_id = x.id, label = x.label
     from wordgame.aliases l join wordgame.answers x on x.id = l.answer_id
     where s.round_id = m.round_id and s.ok is null and l.question_id = q and l.norm = wordgame.norm(s.body) and wordgame.trusted(x);
