@@ -124,7 +124,7 @@ details.in{border-top:2px dashed var(--ink);padding-top:6px}details.in .judge,de
 .pod i{font:700 30px/1 Mitr;width:100%;border:3px solid var(--ink);border-radius:14px 14px 0 0;display:grid;place-content:center;background:var(--sky)}
 .pod .p1 i{height:112px;background:var(--pink);color:#fff}.pod .p2 i{height:78px}.pod .p3 i{height:54px;background:var(--leaf)}
 /* ห้องคนเยอะ: ป้ายชื่อเล็ก */
-.names{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.crew>.names{width:100%;display:flex}.names span{border:2px solid var(--ink);border-radius:99px;background:#fff;padding:1px 10px;font-size:15px;font-weight:600}.names .off{opacity:.45}.names .me{background:var(--sky)}
+.names{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.crew>.names{width:100%;display:flex}.names span{border:2px solid var(--ink);border-radius:99px;background:#fff;padding:1px 10px;font-size:15px;font-weight:600}.names .off{opacity:.45}.names .me{background:var(--sky)}.names .mine{box-shadow:0 0 0 3px var(--ink)}
 /* คุณพยูน พิธีกร: payoon.webp มี 12 หน้า เรียง 4 x 3 */
 .py{display:block;flex:none;width:92px;aspect-ratio:240/208;background:url(payoon.webp) calc(var(--f)*100%/3) calc(var(--r)*50%)/400% 300%}
 .mc{display:flex;align-items:center;gap:16px}
@@ -417,7 +417,7 @@ const crewBig = () => {
   const on = S.players.filter(p => p.on && !p.gone), who = S.phase === 'answering' ? on.filter(p => p.id !== S.picker) : on;
   if (['answering', 'judging'].includes(S.phase)) return `<p><b>${S.phase === 'judging' ? 'โหวตแล้ว' : 'ส่งแล้ว'} ${who.filter(p => p.sent).length} จาก ${who.length} คน</b></p>`;
   if (S.phase === 'picking') return `<p><b>เล่นอยู่ ${on.length} คน</b></p>`;
-  return `<div class="names">${S.players.filter(p => !p.gone).map(p => `<span class="${p.on ? '' : 'off'} ${isMe(p.id) ? 'me' : ''}">${esc(p.name)}</span>`).join('')}</div>`;
+  return `<div class="names">${S.players.filter(p => !p.gone).map(p => `<span class="${p.on ? '' : 'off'} ${isMe(p.id) ? 'mine' : ''}" style="background:${COL[(p.color ?? p.seat - 1) % COL.length]}">${esc(p.name)}</span>`).join('')}</div>`;
 };
 const note = () => S.notice ? `<p class="note">${esc(S.notice)}</p>` : '';
 // โหมดเจ้าของห้องถามคนเดียว: คนถามไม่ได้ตอบเลย จึงไม่ต้องอยู่ในอันดับ
