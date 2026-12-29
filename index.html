@@ -43,7 +43,10 @@ label{display:grid;gap:6px;font-weight:600}
 .hero{display:grid;justify-items:center;margin-bottom:-22px}
 .hero h1{font-size:clamp(40px,12vw,58px);font-weight:700;line-height:1.1;color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;padding:6px 0 0}
 .hero p{font-weight:600;text-align:center}
-.hero svg{overflow:hidden;width:min(480px,100%);height:auto;display:block}
+.stage{position:relative;width:min(480px,100%);--u:calc(min(480px,100vw - 32px)/480)}
+.stage>svg{overflow:hidden;width:100%;height:auto;display:block}
+.stage .py{position:absolute;width:calc(var(--u)*138);left:calc(var(--u)*171);top:calc(var(--u)*88)}
+.stage .av{position:absolute;--w:calc(var(--u)*112);left:calc(var(--u)*var(--l));top:calc(var(--u)*104)}
 .hop{animation:hop 1.5s ease-in-out infinite;transform-box:fill-box;transform-origin:bottom}
 @keyframes hop{0%,100%{transform:translateY(0) scale(1.04,.96)}45%{transform:translateY(-12px) scale(.98,1.03)}}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -59,12 +62,25 @@ label{display:grid;gap:6px;font-weight:600}
 /* ผู้เล่น */
 .crew{display:flex;flex-wrap:wrap;gap:18px 4px;padding-top:10px;justify-content:center}
 .crew>div{width:70px;display:grid;justify-items:center;font-size:14px;font-weight:600;line-height:1.25;position:relative;text-align:center}
-.crew svg{width:54px;height:54px}
+.crew .av{--w:58px}
 .crew span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crew .off{opacity:.4}
 .tag{position:absolute;top:-13px;font-style:normal;white-space:nowrap;font-size:13px;background:var(--ink);color:#fff;border-radius:99px;padding:1px 8px}
 .tag.ok{background:#157a45}
-.av{flex:none;width:44px;height:44px}
+/* ตัวผู้เล่น: players.webp 12 ท่า เรียง 6 x 2 ตัวสีขาว ย้อมสีด้วยการคูณสี แล้วใส่ตัวอักษรบนหน้า */
+.av{--w:46px;flex:none;position:relative;width:var(--w);aspect-ratio:200/208;background:var(--c) url(players.webp) calc(var(--x)*20%) calc(var(--y)*100%)/600% 200%;background-blend-mode:multiply;-webkit-mask:url(players.webp) calc(var(--x)*20%) calc(var(--y)*100%)/600% 200%;mask:url(players.webp) calc(var(--x)*20%) calc(var(--y)*100%)/600% 200%}
+.av:after{content:attr(data-l);position:absolute;left:var(--hx);top:var(--hy);transform:translate(-50%,-50%);font:700 calc(var(--w)*.34)/1 Mitr,"Noto Sans Thai",Tahoma,sans-serif;color:var(--ink)}
+.big-av{--w:128px}
+/* กองเชียร์: fans.webp แถวละตัว ช่องละท่า ยืนหลังขอบการ์ดถัดไป */
+.fans{display:flex;justify-content:center;padding:0 20px;margin-bottom:-22px}
+.fans+.card{position:relative;z-index:1}
+.fans span{flex:0 1 84px;aspect-ratio:160/171;background:url(fans.webp) calc(var(--p)*100%/11) calc(var(--k)*100%/3)/1200% 400%;animation:duck 1.1s ease-in-out infinite;animation-delay:calc(var(--k)*-.31s)}
+.fans[data-mood=panic] span,.fans[data-mood=wow] span,.fans[data-mood=win] span{animation-duration:.45s}
+.fans[data-mood=sad] span,.fans[data-mood=meh] span{animation-duration:2.4s}
+@keyframes duck{0%,100%{transform:translateY(1px)}50%{transform:translateY(9px)}}
+.who{display:flex;gap:12px;align-items:center}.who label{flex:1}.who .av{--w:76px}
+.cols{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.cols button{padding:0;min-height:44px;box-shadow:none}
+.cols button[aria-pressed=true]{outline:4px solid var(--ink);outline-offset:-9px}
 /* รอบ */
 .q{font-size:clamp(25px,7vw,33px);font-weight:600;line-height:1.35;text-wrap:balance}
 .cat{justify-self:center;background:var(--sky);border:2px solid var(--ink);border-radius:99px;padding:1px 14px;font-weight:600;font-size:15px}
@@ -87,7 +103,7 @@ mark{background:var(--sun);color:inherit;border-radius:4px}
 details.in{border-top:2px dashed var(--ink);padding-top:6px}details.in .judge,details.in .res,details.in .rank{padding:4px 0 10px}
 /* เฉลย */
 .res{display:grid;gap:10px}
-.r{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:9px 10px;animation:in .4s both cubic-bezier(.2,1.5,.5,1)}
+.r{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:9px 10px;animation:in .4s both cubic-bezier(.2,1.5,.5,1)}
 @keyframes in{from{opacity:0;transform:translateY(16px) scale(.94)}}
 .r.me{box-shadow:0 0 0 4px var(--sky)}
 .r b{display:block;font:600 19px/1.3 Mitr;overflow-wrap:anywhere}
@@ -99,11 +115,11 @@ details.in{border-top:2px dashed var(--ink);padding-top:6px}details.in .judge,de
 .r.bad b{text-decoration:line-through;color:var(--mute)}
 /* อันดับ */
 .rank{display:grid;gap:8px}
-.rank>div{display:grid;grid-template-columns:30px 44px 1fr auto;gap:10px;align-items:center;font-weight:600}
+.rank>div{display:grid;grid-template-columns:30px 46px 1fr auto;gap:10px;align-items:center;font-weight:600}
 .rank .n{font:700 20px Mitr;text-align:center}.rank .s{font:700 21px Mitr}
 .pod{display:grid;grid-template-columns:repeat(3,1fr);align-items:end;gap:8px;margin-top:4px}
 .pod>div{display:grid;justify-items:center;text-align:center;font-weight:600}
-.pod svg{width:72px;height:72px;margin-bottom:-5px}
+.pod .av{--w:84px;margin-bottom:-2px}
 .pod span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pod i{font:700 30px/1 Mitr;width:100%;border:3px solid var(--ink);border-radius:14px 14px 0 0;display:grid;place-content:center;background:var(--sky)}
 .pod .p1 i{height:112px;background:var(--pink);color:#fff}.pod .p2 i{height:78px}.pod .p3 i{height:54px;background:var(--leaf)}
@@ -147,21 +163,24 @@ const store = {
 // ต้องตรงกับ wordgame.score_round ในฐานข้อมูล
 const TIER = ['ไม่ผ่าน', 'ทั่วไป', 'ธรรมดา', 'ไม่ธรรมดา', 'หายาก', 'แรร์', 'ตำนาน'];
 const BONUS = [['40% ขึ้นไป', 0], ['20 ถึง 40%', 5], ['10 ถึง 20%', 10], ['5 ถึง 10%', 20], ['2 ถึง 5%', 35], ['ไม่ถึง 2%', 50]];
-const LET = [...'กขคงจฉชซญดตถทนบปผฝพฟมยรลวสหอฮ'], COL = ['#ff7aa2', '#5cc8ff', '#7fe08a', '#c79bff', '#ff9a4d', '#4fdccb', '#fff07a', '#ff8f8f', '#9db4ff', '#d3ee5e', '#ffb3e6', '#b9c4d6'];
+const COL_NAME = ['ชมพู', 'ฟ้า', 'เขียว', 'ม่วง', 'ส้ม', 'เขียวน้ำทะเล', 'เหลือง', 'แดงอ่อน', 'น้ำเงินอ่อน', 'เขียวมะนาว', 'ชมพูอ่อน', 'เทา'], COL = ['#ff7aa2', '#5cc8ff', '#7fe08a', '#c79bff', '#ff9a4d', '#4fdccb', '#fff07a', '#ff8f8f', '#9db4ff', '#d3ee5e', '#ffb3e6', '#b9c4d6'];
 
 let token = store.get('token'), S = null, shown = '', endAt = 0, span = 1, draft = '', ballot = new Map(), find = '', bank = null, timer = 0, lastTick = 0, errs = 0, epoch = 0;
 
-// ---------- ตัวการ์ตูนตัวอักษร ----------
-function mascot(i, x = 0, y = 0, cls = '') {
-  const c = COL[i % COL.length], l = LET[i * 7 % LET.length];
-  return `<g transform="translate(${x} ${y})"><g class="${cls}" style="animation-delay:-${i * .37 % 1.5}s">
-  <path d="M36 82v12M64 82v12" stroke="#24123f" stroke-width="6" stroke-linecap="round"/>
-  <path d="M50 8C80 8 92 28 90 52 88 78 74 88 50 88S12 78 10 52C8 28 20 8 50 8Z" fill="${c}" stroke="#24123f" stroke-width="5"/>
-  <circle cx="35" cy="30" r="10" fill="#fff" stroke="#24123f" stroke-width="3.5"/><circle cx="65" cy="30" r="10" fill="#fff" stroke="#24123f" stroke-width="3.5"/>
-  <circle cx="37" cy="31" r="4.5" fill="#24123f"/><circle cx="63" cy="31" r="4.5" fill="#24123f"/>
-  <text x="50" y="76" text-anchor="middle" font-family="Mitr" font-weight="700" font-size="40" fill="#24123f">${l}</text></g></g>`;
-}
-const avatar = p => `<svg class="av" viewBox="0 0 100 100" aria-hidden="true">${mascot(p.seat - 1)}</svg>`;
+// ---------- ตัวผู้เล่น ----------
+const POSE = { stand: 0, cheer: 1, slump: 2, shrug: 3, hips: 4, flex: 5, think: 6, joy: 7, left: 8, right: 9, open: 10, wave: 11 };
+const HEAD = { 2: [48, 42], 8: [48.5, 31], 9: [50.5, 31], 11: [46, 31] }; // กลางใบหน้าของท่าที่ไม่ตรงกับท่ายืน (%)
+// ตัวอักษรแรกของชื่อ ถ้าขึ้นต้นด้วยสระหน้า (เ แ โ ใ ไ) ใช้พยัญชนะตัวถัดไป
+const letter = n => { const a = [...String(n)], i = a.findIndex(c => /[\p{L}\p{N}]/u.test(c)); if (i < 0) return a[0] || ''; return (/[เแโใไ]/.test(a[i]) && /[ก-ฮ]/.test(a[i + 1] || '') ? a[i + 1] : a[i]).toUpperCase() };
+const figure = (name, color, pose = 'stand', cls = '', css = '') => { const i = POSE[pose], [x, y] = HEAD[i] || [49.8, 31]; return `<div class="av ${cls}" data-l="${esc(letter(name))}" style="--c:${COL[color % COL.length]};--x:${i % 6};--y:${i / 6 | 0};--hx:${x}%;--hy:${y}%;${css}" aria-hidden="true"></div>` };
+const avatar = (p, pose, cls) => figure(p.name, p.color ?? p.seat - 1, pose, cls);
+let myCol = store.get('color'); myCol = /^\d+$/.test(myCol ?? '') ? myCol % COL.length : Math.random() * COL.length | 0;
+
+// ---------- กองเชียร์ (แมว, เด็กชาย, เด็กหญิง, พยูนน้อย) ----------
+const FANS = { cheer: [1, 1, 1, 11], wait: [9, 9, 8, 6], hurry: [6, 6, 6, 10], panic: [7, 7, 7, 4], vote: [10, 10, 10, 6], good: [11, 11, 11, 5], wow: [7, 7, 7, 5], meh: [3, 3, 3, 6], sad: [2, 2, 2, 2], miss: [4, 4, 4, 2], win: [11, 11, 11, 1] };
+const fans = m => `<div class="fans" id="fans" data-mood="${m}" aria-hidden="true">${FANS[m].map((p, k) => `<span style="--k:${k};--p:${p}"></span>`).join('')}</div>`;
+const mood = m => { const f = $('#fans'); if (!f || f.dataset.mood === m) return; f.dataset.mood = m; [...f.children].forEach((e, k) => e.style.setProperty('--p', FANS[m][k])) };
+
 // ---------- คุณพยูน พิธีกรของเกม ----------
 const FACE = ['plain', 'happy', 'cry', 'bored', 'gloom', 'sly', 'sweat', 'wow', 'left', 'right', 'calm', 'wince'];
 const faceAt = f => { const i = FACE.indexOf(f); return `--f:${i % 4};--r:${i >> 2}` };
@@ -170,11 +189,11 @@ const say = (f, text, delay) => `<div class="mc ${delay == null ? '' : 'late'}" 
 const PAGE = '<a class="fb" href="https://www.facebook.com/littlepayoon" target="_blank" rel="noopener">' + payoon('happy') + 'ไปเพจ คุณพยูน</a>';
 const bubble = (x, y, w, t, pts, fill) => `<g transform="translate(${x} ${y})"><path d="M14 0H${w - 14}Q${w} 0 ${w} 14V44Q${w} 58 ${w - 14} 58H${w / 2 + 12}L${w / 2} 72 ${w / 2 - 10} 58H14Q0 58 0 44V14Q0 0 14 0Z" fill="${fill}" stroke="#24123f" stroke-width="4"/>
   <text x="${w / 2}" y="25" text-anchor="middle" font-family="Anuphan" font-weight="700" font-size="17" fill="#24123f">${t}</text><text x="${w / 2}" y="48" text-anchor="middle" font-family="Mitr" font-weight="700" font-size="20" fill="#24123f">${pts}</text></g>`;
-const HERO = `<svg viewBox="0 0 480 232" role="img" aria-label="คุณพยูนเป็นพิธีกร มีตัวการ์ตูนตัวอักษรไทยสองตัวแข่งกันตอบคำถาม">
+const HERO = `<div class="stage"><svg viewBox="0 0 480 232" role="img" aria-label="คุณพยูนเป็นพิธีกร มีผู้เล่นสองคนแข่งกันตอบคำถาม">
   <g stroke="#ffd96b" stroke-width="26">${[...Array(9)].map((_, i) => { const a = Math.PI * (i / 8); return `<path d="M240 232L${(240 - 420 * Math.cos(a)).toFixed()} ${(232 - 420 * Math.sin(a)).toFixed()}"/>` }).join('')}</g>
   <path d="M0 232V196Q120 160 240 186T480 180V232Z" fill="#2fbf71" stroke="#24123f" stroke-width="4"/>
   ${bubble(14, 26, 122, 'ห่วงยาง', '+10', '#c9c4d1')}${bubble(164, 4, 152, 'สวัสดี เราคุณพยูน', 'พิธีกรเอง', '#fffdf6')}${bubble(344, 26, 122, 'แม่ยาย', '+65', '#ffb01f')}
-  ${mascot(0, 25, 108, 'hop')}<g class="hop"><svg x="171" y="88" width="138" height="120" viewBox="240 0 240 208"><image href="payoon.webp" width="960" height="624"/></svg></g>${mascot(4, 355, 108, 'hop')}</svg>`;
+  </svg>${payoon('happy').replace('class="py"', 'class="py hop"')}${figure('ก', 0, 'cheer', 'hop', '--l:20')}${figure('ฮ', 4, 'flex', 'hop', '--l:348')}</div>`;
 
 // ---------- เสียง ----------
 let ac, mute = store.get('mute') === '1';
@@ -317,7 +336,7 @@ function home(msg) {
   if (code) mode = 'join';
   app.innerHTML = `<div class="bar"><span class="grow"></span>${muteBtn()}</div><section class="hero"><h1>เกมส่งชื่อคำ</h1><p>ตอบให้ถูก แต่อย่าให้เหมือนใคร</p>${HERO}</section>
   <form class="card" id="f">
-    <label>ชื่อผู้เล่น<input id="name" maxlength="16" autocomplete="nickname" placeholder="เพื่อนเรียกคุณว่าอะไร" value="${esc(store.get('name'))}"></label>
+    <div class="who">${figure(store.get('name') || '?', myCol, 'wave', '', '')}<label>ชื่อผู้เล่น<input id="name" maxlength="16" autocomplete="nickname" placeholder="ชื่อเล่นของคุณ" value="${esc(store.get('name'))}"></label></div>
     <div class="seg"><button type="button" data-m="create">สร้างห้อง</button><button type="button" data-m="join">เข้าห้องเพื่อน</button></div>
     <div id="cr" class="card" style="border:0;box-shadow:none;padding:0;gap:8px"><b>ใครตั้งคำถาม</b>
       <div class="seg"><button type="button" data-h="0">ผลัดกันถาม</button><button type="button" data-h="1">เจ้าของห้องถามคนเดียว</button></div>
@@ -328,7 +347,7 @@ function home(msg) {
     <label id="jo">เลขห้อง<input id="code" class="codein" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" value="${code}"></label>
     <button class="go" id="go"></button>
   </form>
-  <section class="card"><h3>วิธีเล่น</h3><ol class="how">
+  ${fans('cheer')}<section class="card"><h3>วิธีเล่น</h3><ol class="how">
     <li>คนถามเลือกคำถาม 1 ข้อ</li>
     <li>ทุกคนส่งคำตอบคนละ 1 คำ ใน 30 วินาที</li>
     <li>ทุกคนช่วยกันโหวตว่าคำไหนผ่าน</li>
@@ -358,6 +377,7 @@ function home(msg) {
     $('#cr').hidden = mode !== 'create'; $('#jo').hidden = mode !== 'join';
     $('#go').textContent = mode === 'create' ? 'สร้างห้องเลย' : 'เข้าห้อง';
   };
+  $('#name').oninput = e => $('.who .av').dataset.l = letter(e.target.value.trim() || '?');
   app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; upd() });
   app.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { hostAsks = b.dataset.h === '1'; store.set('hostAsks', hostAsks ? '1' : null); setMode() });
   $('#n').oninput = e => { rounds = perMode[hostAsks] = +e.target.value; upd() };
@@ -371,7 +391,7 @@ function home(msg) {
     const go = $('#go'); go.disabled = true;
     try {
       const d = await (mode === 'create' ? rpc('wg_create', { p_name: name, p_rounds: rounds, p_host_asks: hostAsks }) : rpc('wg_join', { p_code: c, p_name: name }));
-      token = d.token; store.set('token', token); S = null; sync();
+      token = d.token; store.set('token', token); S = null; await rpc('wg_color', { p_token: token, p_color: myCol }).catch(() => {}); sync();
     } catch (err) { toast(err.message); go.disabled = false }
   };
   setMode(); bindMute();
@@ -389,7 +409,9 @@ const big = () => S.players.length > 12;
 const crewHTML = () => big() ? crewBig() : S.players.filter(p => !p.gone).map(p => {
   const t = S.phase === 'lobby' ? (p.id === S.host ? '<i class="tag">เจ้าของห้อง</i>' : '')
     : p.id === S.picker && S.phase !== 'ended' ? '<i class="tag">คนถาม</i>' : ['answering', 'judging'].includes(S.phase) && p.sent ? `<i class="tag ok">${S.phase === 'judging' ? 'โหวตแล้ว' : 'ส่งแล้ว'}</i>` : '';
-  return `<div class="${p.on ? '' : 'off'}">${avatar(p)}${t}<span>${isMe(p.id) ? 'คุณ' : esc(p.name)}</span>${S.phase === 'lobby' || idle(p) ? '' : `<span class="small">${p.score}</span>`}${p.on ? '' : '<span class="small">หลุดอยู่</span>'}</div>`;
+  const pose = !p.on ? 'slump' : S.phase === 'lobby' ? ['stand', 'wave', 'hips', 'open', 'cheer'][p.seat % 5]
+    : p.id === S.picker && S.phase !== 'judging' ? (S.phase === 'picking' ? 'think' : 'hips') : p.sent && ['answering', 'judging'].includes(S.phase) ? 'cheer' : S.phase === 'answering' ? 'think' : 'stand';
+  return `<div class="${p.on ? '' : 'off'}">${avatar(p, pose)}${t}<span>${isMe(p.id) ? 'คุณ' : esc(p.name)}</span>${S.phase === 'lobby' || idle(p) ? '' : `<span class="small">${p.score}</span>`}${p.on ? '' : '<span class="small">หลุดอยู่</span>'}</div>`;
 }).join('');
 const crewBig = () => {
   const on = S.players.filter(p => p.on && !p.gone), who = S.phase === 'answering' ? on.filter(p => p.id !== S.picker) : on;
@@ -426,6 +448,7 @@ function paint() {
   if (nx) nx.textContent = S.last ? 'ดูสรุปคะแนน' : S.turn < S.turns ? 'ข้อต่อไป' : 'รอบต่อไป';
   const c = $('#crew'); if (c) c.innerHTML = crewHTML();
   if (S.phase === 'lobby') {
+    const me = P(S.me); app.querySelectorAll('[data-c]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.c === (me.color ?? me.seat - 1) % COL.length));
     const n = S.players.filter(p => p.on).length, b = $('#start');
     $('#cnt').textContent = `อยู่ในห้อง ${n} คน`;
     const w = $('#many'); w.hidden = S.host_asks || n < 9; w.textContent = `ผลัดกันถาม ${n} คน ${S.rounds} รอบ เท่ากับ ${n * S.rounds} ข้อ ถ้านานไป ให้สร้างห้องใหม่แบบเจ้าของห้องถามคนเดียว`;
@@ -440,6 +463,7 @@ function leave(e) { // กดสองครั้งเพื่อยืนย
 }
 const link = () => `${location.origin}${location.pathname}?room=${S.code}`;
 
+const showT = () => S.results.length > 12 ? 1.8 : S.results.length * .55; // วินาทีที่เฉลยครบทุกคำ
 // คุณพยูนพูดตามผลของเราในข้อนี้
 const cheer = r => !S.results.length ? ['bored', 'เงียบกันทั้งห้องเลย ข้อหน้าขอสักคำนะ']
   : isMe(S.picker) ? ['happy', 'ถามได้ดี ดูสิเพื่อนตอบอะไรกันมาบ้าง']
@@ -453,11 +477,12 @@ const VIEW = {
   lobby: () => `<section class="card center"><p><b>เลขห้อง</b></p><div class="code">${S.code}</div><p class="small">เล่น ${S.rounds} รอบ ${S.host_asks ? 'เจ้าของห้องถามคนเดียว' : 'ผลัดกันถาม ทุกคนได้ถามครบนับเป็น 1 รอบ'}</p><button id="share">ชวนเพื่อน</button></section>
     ${isMe(S.host) ? '<button class="go" id="start"></button>' : `<p class="center on-sun"><b>รอ ${nm(S.host)} กดเริ่มเกม</b></p>`}
     ${say('happy', isMe(S.host) ? 'ส่งเลขห้องให้เพื่อนเลย มากันครบแล้วค่อยกดเริ่มเกม' : 'ระหว่างรอ ซ้อมคิดคำแปลก ๆ ไว้ คำที่ไม่ซ้ำใครได้คะแนนเยอะ')}
-    <section class="card"><h3 id="cnt"></h3><p class="small" id="many"></p><div class="crew" id="crew"></div></section>`,
+    ${fans('cheer')}<section class="card"><h3 id="cnt"></h3><p class="small" id="many"></p><div class="crew" id="crew"></div>
+      <b>เลือกสีของคุณ</b><div class="cols">${COL.map((c, i) => `<button data-c="${i}" aria-label="สี${COL_NAME[i]}" style="background:${c}"></button>`).join('')}</div></section>`,
   picking: () => note() + (S.choices ? say('sly', 'เลือกข้อที่ตอบได้หลายแบบ เพื่อนจะได้งัดคำแปลก ๆ มาสู้กัน') + `<section class="card"><h2>ตาคุณตั้งคำถาม</h2>${clock}
       <label>พิมพ์หาคำถามในคลัง<input id="find" type="search" autocomplete="off" enterkeyhint="search" maxlength="60" placeholder="เช่น ของกิน ทะเล สีแดง"></label>
       <p class="small" id="fmsg" role="status"></p><div class="opts" id="opts"></div><button class="quiet" id="re">สุ่มคำถามชุดใหม่</button></section>`
-    : `<section class="card center"><svg viewBox="0 0 100 100" width="130" aria-hidden="true">${mascot(P(S.picker).seat - 1, 0, 0, 'hop')}</svg><h2>${nm(S.picker)} กำลังเลือกคำถาม</h2></section>` + say('left', 'เตรียมนิ้วให้พร้อม คำถามมาแล้วมีเวลาตอบ 30 วินาที')) + crewCard(),
+    : `<section class="card center">${avatar(P(S.picker), 'think', 'big-av hop')}<h2>${nm(S.picker)} กำลังเลือกคำถาม</h2></section>` + say('left', 'เตรียมนิ้วให้พร้อม คำถามมาแล้วมีเวลาตอบ 30 วินาที')) + crewCard(),
   answering: () => `<section class="card center"><span class="cat">${esc(S.cat)}</span><h2 class="q">${esc(S.question)}</h2><div style="width:100%">${isMe(S.picker) || S.mine != null ? clock : clock.replace('"clock"', '"clock face"').replace('>', `>${payoon('plain')}`)}</div></section>` +
     (isMe(S.picker) ? say('right', 'เพื่อนกำลังคิดคำตอบอยู่ เดี๋ยวเราไปช่วยกันโหวตว่าคำไหนผ่าน')
       : S.mine != null ? `<section class="card center"><p>คำตอบของคุณ</p><div class="say">${esc(S.mine)}</div></section>` + say('calm', 'ส่งแล้ว ทีนี้ก็ลุ้นว่าจะซ้ำกับใครไหม')
@@ -479,31 +504,31 @@ const VIEW = {
     const can = isMe(S.host) || isMe(S.picker), smp = S.results.find(r => r.ok)?.sample, all = S.results, many = all.length > 12;
     const row = (r, i, slow = .55) => {
       const alias = r.ok && r.label !== r.text ? ` นับเป็น “${esc(r.label)}”` : '', vote = r.yes || r.no ? `โหวตผ่าน ${+r.yes} ไม่ผ่าน ${+r.no}` : '';
-      return `<div class="r ${isMe(r.player) ? 'me' : ''} ${r.ok ? '' : 'bad'}" style="animation-delay:${i * slow}s">${avatar(P(r.player))}<div><span class="small">${esc(P(r.player).name)}${isMe(r.player) ? ' (คุณ)' : ''}</span><b>${esc(r.text)}</b>
+      return `<div class="r ${isMe(r.player) ? 'me' : ''} ${r.ok ? '' : 'bad'}" style="animation-delay:${i * slow}s">${avatar(P(r.player), !r.ok ? 'slump' : r.tier >= 5 ? 'flex' : r.tier >= 3 ? 'cheer' : 'shrug')}<div><span class="small">${esc(P(r.player).name)}${isMe(r.player) ? ' (คุณ)' : ''}</span><b>${esc(r.text)}</b>
         <span class="small">${r.ok ? `คนตอบคำนี้ ${+r.pct}% โบนัส +${r.points - 10 - r.bonus}${r.bonus ? `, ไม่ซ้ำใคร +${+r.bonus}` : ''}${alias}${r.no ? `, ${vote}` : ''}` : vote}</span></div><div class="pt T${r.ok ? +r.tier : 0}">${TIER[r.ok ? r.tier : 0]}<strong>+${+r.points}</strong></div></div>`;
     };
     const my = all.filter(r => isMe(r.player));
     const list = !all.length ? '<p>ข้อนี้ไม่มีใครตอบทันเลย</p>' : !many ? `<div class="res">${all.map(r => row(r, all.indexOf(r))).join('')}</div>`
       : `${my.length ? `<p><b>คำของคุณ</b></p><div class="res">${my.map(r => row(r, 0)).join('')}</div>` : ''}<p><b>5 คำที่ได้แต้มเยอะสุด</b></p><div class="res">${all.slice(-5).reverse().map((r, i) => row(r, i + 1, .3)).join('')}</div>
         <details class="in"><summary>ดูคำตอบทั้งหมด ${all.length} คน</summary><div class="res">${all.slice().reverse().map(r => row(r, 0)).join('')}</div></details>`;
-    return `<section class="card"><p class="small">เฉลยรอบ ${S.round}${S.turns > 1 ? ` ข้อ ${S.turn}` : ''}</p><h2>${esc(S.question)}</h2>${list}
+    return `${fans('cheer')}<section class="card"><p class="small">เฉลยรอบ ${S.round}${S.turns > 1 ? ` ข้อ ${S.turn}` : ''}</p><h2>${esc(S.question)}</h2>${list}
     ${none.length && all.length ? `<p class="small">ไม่ได้ตอบ${many ? ` ${none.length} คน` : `: ${none.map(p => esc(p.name)).join(', ')}`}</p>` : ''}
     ${smp ? `<p class="small">ตอบผ่านได้ 10 บวกโบนัส ข้อนี้มีคำตอบที่ผ่านแล้วรวม ${+smp} ครั้งจากทุกเกม</p>` : ''}</section>
-    ${say(...cheer(my[0]), many ? 1.8 : all.length * .55)}
+    ${say(...cheer(my[0]), showT())}
     ${can ? `<button class="go" id="next"></button>` : ''}<p class="center on-sun small" id="auto"></p>
     <section class="card"><h3>คะแนนตอนนี้</h3>${rankBox(ranking())}</section>`;
   },
   ended: () => {
     const a = ranking(), t = a.slice(0, 3), win = a.filter(p => p.r === 1), order = [t[1], t[0], t[2]];
-    return `<section class="card"><h2 class="center">${win.length > 3 ? `ที่ 1 เสมอกัน ${win.length} คน` : `${win.length > 1 ? 'เสมอกันที่ 1: ' : 'ที่ 1 คือ '}${win.map(p => esc(p.name)).join(' กับ ')}`}</h2>
-      <div class="pod">${order.map((p, i) => p ? `<div class="p${[2, 1, 3][i]}">${avatar(p)}<span>${esc(p.name)}</span><i>${p.score}</i></div>` : '<div></div>').join('')}</div>
+    return `${fans('win')}<section class="card"><h2 class="center">${win.length > 3 ? `ที่ 1 เสมอกัน ${win.length} คน` : `${win.length > 1 ? 'เสมอกันที่ 1: ' : 'ที่ 1 คือ '}${win.map(p => esc(p.name)).join(' กับ ')}`}</h2>
+      <div class="pod">${order.map((p, i) => p ? `<div class="p${[2, 1, 3][i]}">${avatar(p, ['flex', 'joy', 'wave'][i])}<span>${esc(p.name)}</span><i>${p.score}</i></div>` : '<div></div>').join('')}</div>
       ${rankBox(a)}</section>
       ${S.best ? `<section class="card center T${+S.best.tier}"><p><b>คำเด็ดประจำเกม</b></p><h2 class="q">“${esc(S.best.label)}”</h2><p>${esc(S.best.name)} ได้ +${+S.best.points} จากข้อ “${esc(S.best.question)}”</p></section>` : ''}
       ${win.some(p => isMe(p.id)) ? say('happy', 'ยินดีด้วย เกมนี้คุณได้ที่ 1') : say('happy', 'สนุกมาก ขอบคุณที่มาเล่นกัน อีกสักเกมไหม')}
       ${isMe(S.host) ? '<button class="go" id="start">เล่นอีกเกม</button>' : `<p class="center on-sun"><b>รอ ${nm(S.host)} กดเล่นอีกเกม</b></p>`}${PAGE}`;
   }
 };
-const crewCard = () => '<section class="card"><div class="crew" id="crew"></div></section>';
+const crewCard = () => fans({ picking: 'wait', answering: 'cheer', judging: 'vote' }[S.phase]) + '<section class="card"><div class="crew" id="crew"></div></section>';
 
 const BIND = {
   lobby() {
@@ -515,6 +540,10 @@ const BIND = {
       } catch (e) { if (e.name !== 'AbortError') toast(`บอกเลขห้อง ${S.code} ให้เพื่อนได้เลย`) }
     };
     const b = $('#start'); if (b) b.onclick = () => act('wg_start');
+    app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+      P(S.me).color = myCol = +b.dataset.c; store.set('color', myCol); beep(500 + myCol * 40); paint();
+      clearTimeout(colT); colT = setTimeout(() => act('wg_color', { p_color: myCol }), 400); // กดไล่สีเร็ว ๆ ส่งแค่สีสุดท้าย
+    });
   },
   picking(fresh) {
     if (!S.choices) return;
@@ -553,6 +582,9 @@ const BIND = {
   },
   result(fresh) {
     if (fresh) (S.results.length > 12 ? S.results.slice(-5) : S.results).forEach((r, i, a) => beep(r.ok ? 340 + r.tier * 110 : 160, .25, i * (a.length < S.results.length ? .3 : .55)));
+    // กองเชียร์รอเฉลยครบก่อน ค่อยแสดงท่าตามผลของเรา
+    const r = S.results.find(r => isMe(r.player)), m = !S.results.length ? 'miss' : isMe(S.picker) ? 'good' : !r ? 'miss' : !r.ok ? 'sad' : r.tier >= 5 ? 'wow' : r.tier >= 3 ? 'good' : 'meh', id = S.rid;
+    setTimeout(() => S?.phase === 'result' && S.rid === id && mood(m), fresh ? showT() * 1000 : 0);
     const b = $('#next'); if (b) b.onclick = () => act('wg_next');
   },
   ended(fresh) {
@@ -592,7 +624,7 @@ function drawFind() {
 }
 
 // ---------- นาฬิกา ----------
-let auto = '';
+let auto = '', colT = 0;
 function frame() {
   if (!S) return music(token ? null : 'cute');
   const left = Math.max(0, endAt - Date.now()), s = Math.ceil(left / 1000), c = $('#clock');
@@ -601,6 +633,7 @@ function frame() {
     const f = $('.py', c); if (f) f.style = faceAt(left < 6000 ? 'wince' : left < 13000 ? 'sweat' : 'plain');
     if (S.phase === 'answering' && s <= 5 && s > 0 && s !== lastTick) { lastTick = s; beep(980, .06, 0, 'square') }
   }
+  if (S.phase === 'answering') mood(left < 6000 ? 'panic' : left < 13000 ? 'hurry' : 'cheer');
   music(S.phase === 'lobby' ? 'cute' : S.phase === 'answering' && left ? 'tense' : null, left / 1000);
   if (S.phase === 'answering') { if (left) rang = S.rid; else if (rang === S.rid) { rang = ''; bell() } }
   const a = $('#auto'); if (a) a.textContent = `ไปต่อเองใน ${s} วินาที`;

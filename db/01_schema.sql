@@ -60,6 +60,7 @@ create table wordgame.players (
   room_id uuid not null references wordgame.rooms(id) on delete cascade,
   name text not null,
   seat int not null,
+  color smallint check (color between 0 and 11), -- สีตัวละคร ถ้ายังไม่เลือกหน้าเว็บใช้สีตามลำดับที่นั่ง
   turn int not null default 0,
   asked_round int not null default 0, -- รอบล่าสุดที่ได้ตั้งคำถามแล้ว (โหมดผลัดกันถาม)
   score int not null default 0,
@@ -350,6 +351,16 @@ begin
   return jsonb_build_object('token', p.token, 'code', m.code);
 end $$;
 
+create function public.wg_color(p_token uuid, p_color int) returns void
+language plpgsql security definer set search_path = '' as $$
+declare p wordgame.players := wordgame.enter(p_token);
+begin
+  if p_color is null or p_color not between 0 and 11 then raise exception 'WG:ไม่มีสีนี้'; end if;
+  if p.color is not distinct from p_color then return; end if;
+  update wordgame.players set color = p_color where id = p.id;
+  update wordgame.rooms set v = v + 1 where id = p.room_id;
+end $$;
+
 create function public.wg_leave(p_token uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare p wordgame.players := wordgame.enter(p_token);
@@ -549,7 +560,7 @@ begin
     'rid', coalesce(m.round_id::text, m.game_no || '-' || m.round_no || '-' || coalesce(m.picker_id::text,'')),
     'span_ms', (extract(epoch from m.deadline - m.phase_at) * 1000)::int, 'left_ms', greatest(0, extract(epoch from m.deadline - now()) * 1000)::int, 'notice', m.notice,
     'me', p.id, 'host_asks', m.host_asks, 'host', m.host_id, 'picker', m.picker_id,
-    'players', (select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'seat', x.seat, 'score', x.score,
+    'players', (select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'seat', x.seat, 'color', x.color, 'score', x.score,
         'on', wordgame.is_on(x), 'gone', x.has_left,
         'sent', case when m.phase = 'judging' then exists(select 1 from wordgame.ballots b where b.round_id = m.round_id and b.player_id = x.id)
           else exists(select 1 from wordgame.submissions s where s.round_id = m.round_id and s.player_id = x.id) end) order by x.seat)
