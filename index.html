@@ -78,15 +78,13 @@ mark{background:var(--sun);color:inherit;border-radius:4px}
 .opts small{font:600 14px Anuphan;color:var(--mute)}
 .say{background:#fff;border:3px dashed var(--ink);border-radius:16px;padding:12px;font:600 23px Mitr;overflow-wrap:anywhere}
 .note{background:var(--ink);color:#fff;border-radius:14px;padding:10px 14px;font-weight:600;text-align:center}
-/* ตรวจ */
-.judge{display:grid;gap:12px}
-.g{border:3px solid var(--ink);border-radius:16px;background:#fff;padding:12px;display:grid;gap:10px}
-.g.yes{background:#d9f8e2}.g.no{background:#ffe0e6}
-.g.sel{outline:4px solid var(--sky)}
-.g h3{font-size:21px;font-weight:600;overflow-wrap:anywhere}
-.yn{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
-.yn button{min-height:46px;font-size:16px;padding:6px 10px;box-shadow:none}
-.g.yes .y{background:var(--leaf)}.g.no .n{background:var(--pink);color:#fff}
+.judge{display:grid;gap:8px}
+.v{border:3px solid var(--ink);border-radius:14px;background:#fff;padding:7px 8px 7px 12px;display:flex;gap:6px;align-items:center}
+.v b{flex:1;font:600 18px/1.3 Mitr;overflow-wrap:anywhere}.v b small{display:block;font:500 13px/1.3 Anuphan;color:var(--mute)}
+.v button{flex:none;min-height:44px;font-size:15px;padding:4px 9px;box-shadow:none;border-radius:12px}
+.v.yes{background:#d9f8e2}.v.no{background:#ffe0e6}
+.v.yes .y{background:var(--leaf)}.v.no .n{background:var(--pink);color:#fff}
+details.in{border-top:2px dashed var(--ink);padding-top:6px}details.in .judge,details.in .res,details.in .rank{padding:4px 0 10px}
 /* เฉลย */
 .res{display:grid;gap:10px}
 .r{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:9px 10px;animation:in .4s both cubic-bezier(.2,1.5,.5,1)}
@@ -109,6 +107,8 @@ mark{background:var(--sun);color:inherit;border-radius:4px}
 .pod span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pod i{font:700 30px/1 Mitr;width:100%;border:3px solid var(--ink);border-radius:14px 14px 0 0;display:grid;place-content:center;background:var(--sky)}
 .pod .p1 i{height:112px;background:var(--pink);color:#fff}.pod .p2 i{height:78px}.pod .p3 i{height:54px;background:var(--leaf)}
+/* ห้องคนเยอะ: ป้ายชื่อเล็ก */
+.names{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.crew>.names{width:100%;display:flex}.names span{border:2px solid var(--ink);border-radius:99px;background:#fff;padding:1px 10px;font-size:15px;font-weight:600}.names .off{opacity:.45}.names .me{background:var(--sky)}
 body.busy button.go{opacity:.7}
 #toast{position:fixed;left:16px;right:16px;bottom:18px;margin:auto;width:fit-content;max-width:min(520px,calc(100% - 32px));background:var(--ink);color:#fff;border-radius:14px;padding:12px 18px;font-weight:600;z-index:9}
 details{font-weight:500}details.card{display:block;padding:8px 18px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
@@ -135,7 +135,7 @@ const TIER = ['ไม่ผ่าน', 'ทั่วไป', 'ธรรมดา
 const BONUS = [['40% ขึ้นไป', 0], ['20 ถึง 40%', 5], ['10 ถึง 20%', 10], ['5 ถึง 10%', 20], ['2 ถึง 5%', 35], ['ไม่ถึง 2%', 50]];
 const LET = [...'กขคงจฉชซญดตถทนบปผฝพฟมยรลวสหอฮ'], COL = ['#ff7aa2', '#5cc8ff', '#7fe08a', '#c79bff', '#ff9a4d', '#4fdccb', '#fff07a', '#ff8f8f', '#9db4ff', '#d3ee5e', '#ffb3e6', '#b9c4d6'];
 
-let token = store.get('token'), S = null, shown = '', endAt = 0, span = 1, draft = '', groups = null, picked = null, find = '', bank = null, timer = 0, lastTick = 0, errs = 0, epoch = 0;
+let token = store.get('token'), S = null, shown = '', endAt = 0, span = 1, draft = '', ballot = new Map(), find = '', bank = null, timer = 0, lastTick = 0, errs = 0, epoch = 0;
 
 // ---------- ตัวการ์ตูนตัวอักษร ----------
 function mascot(i, x = 0, y = 0, cls = '') {
@@ -282,8 +282,9 @@ async function sync() {
     if (e.gone) return home('ห้องนี้ปิดแล้ว หรือคุณออกจากห้องไปแล้ว');
     if (++errs === 3) toast('สัญญาณไม่ดี กำลังต่อใหม่ให้อยู่');
   }
-  const live = S && !['lobby', 'ended'].includes(S.phase);
-  timer = setTimeout(sync, document.hidden ? 8000 : errs ? 3000 : live ? 1300 : 2000);
+  // ห้องยิ่งใหญ่ยิ่งถามห่างขึ้น เซิร์ฟเวอร์จะได้ไม่หนัก
+  const live = S && !['lobby', 'ended'].includes(S.phase), n = S?.players.length || 0, slow = n > 25 ? 1200 : n > 12 ? 500 : 0;
+  timer = setTimeout(sync, document.hidden ? 8000 : errs ? 3000 : (live ? 1300 : 2000) + slow * (.7 + Math.random() * .6));
 }
 document.addEventListener('visibilitychange', () => { frame(); if (!document.hidden) sync() });
 
@@ -291,7 +292,7 @@ document.addEventListener('visibilitychange', () => { frame(); if (!document.hid
 const perMode = { false: 2, true: 5 }; // จำนวนรอบเริ่มต้นของแต่ละโหมด
 let mode = 'create', rounds = 2, hostAsks = store.get('hostAsks') === '1';
 function home(msg) {
-  token = null; S = null; shown = ''; draft = ''; groups = null; epoch++; clearTimeout(timer); store.set('token', null);
+  token = null; S = null; shown = ''; draft = ''; ballot = new Map(); epoch++; clearTimeout(timer); store.set('token', null);
   const code = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '').slice(0, 4);
   if (code) mode = 'join';
   app.innerHTML = `<div class="bar"><span class="grow"></span>${muteBtn()}</div><section class="hero"><h1>เกมส่งชื่อคำ</h1><p>ตอบให้ถูก แต่อย่าให้เหมือนใคร</p>${HERO}</section>
@@ -310,8 +311,10 @@ function home(msg) {
   <details class="card"><summary>วิธีเล่น</summary><ul>
     <li>ตอนสร้างห้อง เลือกได้ว่าจะผลัดกันถาม หรือให้เจ้าของห้องถามคนเดียว</li>
     <li>ถ้าผลัดกันถาม ทุกคนได้ตั้งคำถามครบคนละข้อ นับเป็น 1 รอบ ถ้าเจ้าของห้องถามคนเดียว 1 คำถามคือ 1 รอบ</li>
-    <li>คนถามพิมพ์หาคำถามในคลัง หรือเลือกจากข้อที่สุ่มมา คนที่เหลือมีเวลาตอบ 30 วินาที คนละ 1 คำตอบ</li>
-    <li>คนถามเป็นคนตรวจโดยไม่เห็นชื่อคนตอบ คำที่มีในคลังให้ผ่านไว้ก่อน แต่กดไม่ผ่านได้ ถ้าทุกคำมีในคลังแล้วไม่มีการค้านใน 20 วินาที จะผ่านทั้งหมด คำใหม่ที่เคยได้ผ่านครบ 3 ครั้งนับเหมือนคำในคลัง</li>
+    <li>คนถามพิมพ์หาคำถามในคลัง หรือเลือกจากข้อที่สุ่มมา คนที่เหลือมีเวลาตอบ 30 วินาที คนละ 1 คำตอบ เล่นได้สูงสุดห้องละ 50 คน</li>
+    <li>ทุกคนรวมถึงคนถามช่วยกันโหวตว่าคำไหนผ่าน โดยไม่เห็นว่าใครตอบ และโหวตคำของตัวเองไม่ได้ คำใหม่ผ่านถ้าเสียงผ่านไม่น้อยกว่าเสียงไม่ผ่าน</li>
+    <li>คำที่มีในคลังให้ผ่านไว้ก่อน จะตกเมื่อเกินครึ่งของคนที่ส่งโหวตกดไม่ผ่าน คำใหม่ที่โหวตผ่านครบ 3 ครั้งนับเหมือนคำในคลัง</li>
+    <li>คนยิ่งเยอะยิ่งมีเวลาโหวตนานขึ้น ถ้าส่งโหวตครบทุกคนก็ไปต่อเลย</li>
     <li>ตอบผ่านได้ 10 คะแนน บวกโบนัสตามว่าคำนั้นเคยมีคนตอบไปแล้วกี่ % ของทุกครั้งที่เล่นข้อนั้น</li></ul>
     <div class="tiers">${BONUS.map(([t, n], i) => `<div class="T${i + 1}"><span>${t}</span><span>${TIER[i + 1]}</span><span>+${n}</span></div>`).join('')}</div>
     <ul><li>ถ้าไม่ซ้ำใครในห้อง ได้เพิ่มอีก 5</li><li>คำถามที่เพิ่งเริ่มเล่น ระบบนับให้ก่อนว่าคำในคลังเคยถูกตอบมาเท่า ๆ กัน % จะได้ไม่แกว่ง ยิ่งเล่นเยอะ % ยิ่งแม่น</li></ul></details>`;
@@ -327,7 +330,7 @@ function home(msg) {
     app.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === rounds));
     app.querySelectorAll('[data-h]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.h === '1') === hostAsks));
     $('#nl').textContent = `หรือกำหนดเอง (1 ถึง ${maxR()})`; $('#n').max = maxR();
-    $('#hint').textContent = hostAsks ? '1 รอบคือ 1 คำถาม คุณเป็นคนถามและคนตรวจทุกรอบ จึงไม่ได้ตอบและไม่นับอันดับ' : `1 รอบคือทุกคนได้ตั้งคำถามครบคนละข้อ เช่น เล่นกัน 4 คน ${rounds || 1} รอบ เท่ากับ ${4 * (rounds || 1)} ข้อ`;
+    $('#hint').textContent = hostAsks ? '1 รอบคือ 1 คำถาม คุณเป็นคนถามทุกข้อ จึงไม่ได้ตอบและไม่นับอันดับ เหมาะกับห้องเรียนหรืองานเลี้ยง' : `1 รอบคือทุกคนได้ตั้งคำถามครบคนละข้อ เช่น เล่นกัน 4 คน ${rounds || 1} รอบ เท่ากับ ${4 * (rounds || 1)} ข้อ`;
     $('#cr').hidden = mode !== 'create'; $('#jo').hidden = mode !== 'join';
     $('#go').textContent = mode === 'create' ? 'สร้างห้องเลย' : 'เข้าห้อง';
   };
@@ -358,24 +361,35 @@ const nm = id => isMe(id) ? 'คุณ' : esc(P(id).name);
 const clock = '<div class="clock" id="clock"><div class="track"><i></i></div><b role="timer"></b></div>';
 const top_ = () => `<div class="bar"><span class="pill">ห้อง ${S.code}</span>${S.phase === 'lobby' ? '' : `<span class="pill">รอบ ${S.round}/${S.rounds}</span>`}<span class="grow"></span>
   ${muteBtn()}<button id="leave">ออก</button></div>${S.phase === 'lobby' ? '' : '<p class="center on-sun small" id="turn"></p>'}`;
-const crewHTML = () => S.players.filter(p => !p.gone).map(p => {
+const big = () => S.players.length > 12;
+const crewHTML = () => big() ? crewBig() : S.players.filter(p => !p.gone).map(p => {
   const t = S.phase === 'lobby' ? (p.id === S.host ? '<i class="tag">เจ้าของห้อง</i>' : '')
-    : p.id === S.picker && S.phase !== 'ended' ? '<i class="tag">คนถาม</i>' : S.phase === 'answering' && p.sent ? '<i class="tag ok">ส่งแล้ว</i>' : '';
+    : p.id === S.picker && S.phase !== 'ended' ? '<i class="tag">คนถาม</i>' : ['answering', 'judging'].includes(S.phase) && p.sent ? `<i class="tag ok">${S.phase === 'judging' ? 'โหวตแล้ว' : 'ส่งแล้ว'}</i>` : '';
   return `<div class="${p.on ? '' : 'off'}">${avatar(p)}${t}<span>${isMe(p.id) ? 'คุณ' : esc(p.name)}</span>${S.phase === 'lobby' || idle(p) ? '' : `<span class="small">${p.score}</span>`}${p.on ? '' : '<span class="small">หลุดอยู่</span>'}</div>`;
 }).join('');
+const crewBig = () => {
+  const on = S.players.filter(p => p.on && !p.gone), who = S.phase === 'answering' ? on.filter(p => p.id !== S.picker) : on;
+  if (['answering', 'judging'].includes(S.phase)) return `<p><b>${S.phase === 'judging' ? 'โหวตแล้ว' : 'ส่งแล้ว'} ${who.filter(p => p.sent).length} จาก ${who.length} คน</b></p>`;
+  if (S.phase === 'picking') return `<p><b>เล่นอยู่ ${on.length} คน</b></p>`;
+  return `<div class="names">${S.players.filter(p => !p.gone).map(p => `<span class="${p.on ? '' : 'off'} ${isMe(p.id) ? 'me' : ''}">${esc(p.name)}</span>`).join('')}</div>`;
+};
 const note = () => S.notice ? `<p class="note">${esc(S.notice)}</p>` : '';
 // โหมดเจ้าของห้องถามคนเดียว: คนถามไม่ได้ตอบเลย จึงไม่ต้องอยู่ในอันดับ
 const idle = p => S.host_asks && p.id === S.picker && !p.score;
 const ranking = () => { const a = S.players.filter(p => (!p.gone || p.score) && !idle(p)).sort((x, y) => y.score - x.score); let r = 0; return a.map((p, i) => ({ ...p, r: i && a[i - 1].score === p.score ? r : r = i + 1 })) };
 const rankRows = a => `<div class="rank">${a.map(p => `<div><span class="n">${p.r}</span>${avatar(p)}<span>${esc(p.name)}${isMe(p.id) ? ' (คุณ)' : ''}</span><span class="s">${p.score}</span></div>`).join('')}</div>`;
 
+// คนเยอะ: โชว์ 10 อันดับแรกกับของเรา ที่เหลือกดดู
+const rankBox = a => a.length <= 12 ? rankRows(a) : `${rankRows(a.slice(0, 10))}${a.slice(10).some(p => isMe(p.id)) ? `<p class="small">อันดับของคุณ</p>${rankRows(a.filter(p => isMe(p.id)))}` : ''}
+  <details class="in"><summary>ดูอันดับทั้งหมด ${a.length} คน</summary>${rankRows(a.slice(10))}</details>`;
+
 // ---------- วาดหน้าจอ ----------
 function paint() {
-  const mine = S.mine != null, key = [S.phase, S.rid, isMe(S.picker), mine, isMe(S.host), S.phase === 'picking' ? JSON.stringify(S.choices) : ''].join();
+  const mine = S.mine != null, key = [S.phase, S.rid, isMe(S.picker), mine, isMe(S.host), S.phase === 'picking' ? JSON.stringify(S.choices) : S.phase === 'judging' && P(S.me).sent].join();
   if (key !== shown) {
     const phaseNew = shown.split(',').slice(0, 2).join() !== key.split(',').slice(0, 2).join();
     shown = key;
-    if (phaseNew) { span = Math.max(S.left_ms, { answering: 30000, picking: 60000, judging: S.phase === 'judging' && S.answers.every(a => a.auto) ? 20000 : 120000, result: 25000 }[S.phase] || 1); if (S.phase !== 'answering') draft = ''; find = ''; bank = null; if (S.phase === 'judging') { groups = null; picked = null } }
+    if (phaseNew) { span = Math.max(S.left_ms, S.span_ms || 1); if (S.phase !== 'answering') draft = ''; find = ''; bank = null; if (S.phase === 'judging') ballot = new Map() }
     app.innerHTML = top_() + VIEW[S.phase]();
     $('#leave').onclick = leave;
     bindMute();
@@ -390,6 +404,7 @@ function paint() {
   if (S.phase === 'lobby') {
     const n = S.players.filter(p => p.on).length, b = $('#start');
     $('#cnt').textContent = `อยู่ในห้อง ${n} คน`;
+    const w = $('#many'); w.hidden = S.host_asks || n < 9; w.textContent = `ผลัดกันถาม ${n} คน ${S.rounds} รอบ เท่ากับ ${n * S.rounds} ข้อ ถ้านานไป ให้สร้างห้องใหม่แบบเจ้าของห้องถามคนเดียว`;
     if (b) { b.disabled = n < 2; b.textContent = n < 2 ? 'รอเพื่อนอีกอย่างน้อย 1 คน' : 'เริ่มเกม' }
   }
   frame();
@@ -403,37 +418,51 @@ const link = () => `${location.origin}${location.pathname}?room=${S.code}`;
 
 const VIEW = {
   lobby: () => `<section class="card center"><p><b>เลขห้อง</b></p><div class="code">${S.code}</div><p class="small">เล่น ${S.rounds} รอบ ${S.host_asks ? 'เจ้าของห้องถามคนเดียว' : 'ผลัดกันถาม ทุกคนได้ถามครบนับเป็น 1 รอบ'}</p><button id="share">ชวนเพื่อน</button></section>
-    <section class="card"><h3 id="cnt"></h3><div class="crew" id="crew"></div></section>
-    ${isMe(S.host) ? '<button class="go" id="start"></button>' : `<p class="center on-sun"><b>รอ ${nm(S.host)} กดเริ่มเกม</b></p>`}`,
+    ${isMe(S.host) ? '<button class="go" id="start"></button>' : `<p class="center on-sun"><b>รอ ${nm(S.host)} กดเริ่มเกม</b></p>`}
+    <section class="card"><h3 id="cnt"></h3><p class="small" id="many"></p><div class="crew" id="crew"></div></section>`,
   picking: () => note() + (S.choices ? `<section class="card"><h2>ตาคุณตั้งคำถาม</h2>${clock}
       <label>พิมพ์หาคำถามในคลัง<input id="find" type="search" autocomplete="off" enterkeyhint="search" maxlength="60" placeholder="เช่น ของกิน ทะเล สีแดง"></label>
       <p class="small" id="fmsg" role="status"></p><div class="opts" id="opts"></div><button class="quiet" id="re">สุ่มคำถามชุดใหม่</button></section>`
     : `<section class="card center"><svg viewBox="0 0 100 100" width="130" aria-hidden="true">${mascot(P(S.picker).seat - 1, 0, 0, 'hop')}</svg><h2>${nm(S.picker)} กำลังเลือกคำถาม</h2><p class="small">เตรียมนิ้วให้พร้อม มีเวลาตอบ 30 วินาที</p></section>`) + crewCard(),
   answering: () => `<section class="card center"><span class="cat">${esc(S.cat)}</span><h2 class="q">${esc(S.question)}</h2><div style="width:100%">${clock}</div></section>` +
-    (isMe(S.picker) ? '<section class="card center"><h3>รอเพื่อนตอบอยู่</h3><p class="small">เดี๋ยวคุณเป็นคนตรวจว่าคำไหนผ่าน</p></section>'
+    (isMe(S.picker) ? '<section class="card center"><h3>รอเพื่อนตอบอยู่</h3><p class="small">เดี๋ยวทุกคนช่วยกันโหวตว่าคำไหนผ่าน</p></section>'
       : S.mine != null ? `<section class="card center"><p>คำตอบของคุณ</p><div class="say">${esc(S.mine)}</div><p class="small">ลุ้นว่าจะซ้ำกับใครไหม</p></section>`
         : `<form class="card" id="af"><label>ตอบได้คำเดียว<input id="ans" maxlength="40" autocomplete="off" autocapitalize="off" enterkeyhint="send" placeholder="คิดให้ไม่เหมือนใคร"></label><button class="go">ส่งคำตอบ</button></form>`) + crewCard(),
-  judging: () => isMe(S.picker)
-    ? `<section class="card"><p class="small">ตรวจคำตอบของข้อ</p><h2>${esc(S.question)}</h2>${clock}<div class="judge" id="jl"></div><button class="go" id="done"></button></section>`
-    : `<section class="card center"><span class="cat">${esc(S.cat)}</span><h2 class="q">${esc(S.question)}</h2></section><section class="card center"><h3>${nm(S.picker)} กำลังตรวจ</h3><div class="row" style="justify-content:center">${S.answers.map(a => `<div class="say">${esc(a.text)}</div>`).join('')}</div></section>`,
+  judging: () => {
+    const head = `<p class="small">ช่วยกันโหวตคำตอบของข้อ</p><h2>${esc(S.question)}</h2>${clock}`, own = S.answers.find(a => a.mine), rest = S.answers.filter(a => !a.mine);
+    const mineP = own ? `<p class="small">คำของคุณ “${esc(own.texts[0])}” ให้คนอื่นโหวต</p>` : '';
+    if (P(S.me).sent || !rest.length) return `<section class="card">${head}<h3 class="center">${rest.length ? 'ส่งโหวตแล้ว รอเพื่อนโหวต' : 'รอเพื่อนโหวตคำของคุณ'}</h3>
+      <div class="names">${S.answers.map(a => `<span class="${a.mine ? 'me' : ''}">${a.texts.map(esc).join(' = ')}</span>`).join('')}</div></section>` + crewCard();
+    const fresh = rest.filter(a => !a.auto), pool = rest.filter(a => a.auto);
+    const row = a => `<div class="v" data-k="${esc(a.key)}"><b>${a.texts.map(esc).join(' = ')}${a.n > 1 ? `<small>ตอบเหมือนกัน ${+a.n} คน</small>` : ''}</b>${a.auto ? '' : '<button class="y">ผ่าน</button>'}<button class="n">ไม่ผ่าน</button></div>`;
+    return `<section class="card">${head}${mineP}
+      ${fresh.length ? `<p><b>คำใหม่ ${fresh.length} คำ</b> ผ่านหรือไม่ผ่าน</p><div class="judge">${fresh.map(row).join('')}</div>` : ''}
+      ${pool.length ? `<details class="in" ${pool.length <= 6 ? 'open' : ''}><summary>มีในคลัง ${pool.length} คำ ให้ผ่านไว้ก่อน กดเฉพาะคำที่ผิด</summary><div class="judge">${pool.map(row).join('')}</div></details>` : ''}
+      <button class="go" id="done"></button></section>` + crewCard();
+  },
   result: () => {
     const none = S.players.filter(p => !p.gone && p.id !== S.picker && !S.results.some(r => r.player === p.id));
-    const can = isMe(S.host) || isMe(S.picker), smp = S.results.find(r => r.ok)?.sample;
-    return `<section class="card"><p class="small">เฉลยรอบ ${S.round}${S.turns > 1 ? ` ข้อ ${S.turn}` : ''}</p><h2>${esc(S.question)}</h2><div class="res">${S.results.map((r, i) => {
-      const alias = r.ok && r.label !== r.text ? ` นับเป็น “${esc(r.label)}”` : '';
-      return `<div class="r ${isMe(r.player) ? 'me' : ''} ${r.ok ? '' : 'bad'}" style="animation-delay:${i * .55}s">${avatar(P(r.player))}<div><span class="small">${esc(P(r.player).name)}${isMe(r.player) ? ' (คุณ)' : ''}</span><b>${esc(r.text)}</b>
-        <span class="small">${r.ok ? `คนตอบคำนี้ ${+r.pct}% โบนัส +${r.points - 10 - r.bonus}${r.bonus ? `, ไม่ซ้ำใคร +${+r.bonus}` : ''}${alias}` : 'คนตรวจไม่ให้ผ่าน'}</span></div><div class="pt T${r.ok ? +r.tier : 0}">${TIER[r.ok ? r.tier : 0]}<strong>+${+r.points}</strong></div></div>`;
-    }).join('') || '<p>ข้อนี้ไม่มีใครตอบทันเลย</p>'}</div>
-    ${none.length && S.results.length ? `<p class="small">ไม่ได้ตอบ: ${none.map(p => esc(p.name)).join(', ')}</p>` : ''}
+    const can = isMe(S.host) || isMe(S.picker), smp = S.results.find(r => r.ok)?.sample, all = S.results, many = all.length > 12;
+    const row = (r, i, slow = .55) => {
+      const alias = r.ok && r.label !== r.text ? ` นับเป็น “${esc(r.label)}”` : '', vote = r.yes || r.no ? `โหวตผ่าน ${+r.yes} ไม่ผ่าน ${+r.no}` : '';
+      return `<div class="r ${isMe(r.player) ? 'me' : ''} ${r.ok ? '' : 'bad'}" style="animation-delay:${i * slow}s">${avatar(P(r.player))}<div><span class="small">${esc(P(r.player).name)}${isMe(r.player) ? ' (คุณ)' : ''}</span><b>${esc(r.text)}</b>
+        <span class="small">${r.ok ? `คนตอบคำนี้ ${+r.pct}% โบนัส +${r.points - 10 - r.bonus}${r.bonus ? `, ไม่ซ้ำใคร +${+r.bonus}` : ''}${alias}${r.no ? `, ${vote}` : ''}` : vote}</span></div><div class="pt T${r.ok ? +r.tier : 0}">${TIER[r.ok ? r.tier : 0]}<strong>+${+r.points}</strong></div></div>`;
+    };
+    const my = all.filter(r => isMe(r.player));
+    const list = !all.length ? '<p>ข้อนี้ไม่มีใครตอบทันเลย</p>' : !many ? `<div class="res">${all.map(r => row(r, all.indexOf(r))).join('')}</div>`
+      : `${my.length ? `<p><b>คำของคุณ</b></p><div class="res">${my.map(r => row(r, 0)).join('')}</div>` : ''}<p><b>5 คำที่ได้แต้มเยอะสุด</b></p><div class="res">${all.slice(-5).reverse().map((r, i) => row(r, i + 1, .3)).join('')}</div>
+        <details class="in"><summary>ดูคำตอบทั้งหมด ${all.length} คน</summary><div class="res">${all.slice().reverse().map(r => row(r, 0)).join('')}</div></details>`;
+    return `<section class="card"><p class="small">เฉลยรอบ ${S.round}${S.turns > 1 ? ` ข้อ ${S.turn}` : ''}</p><h2>${esc(S.question)}</h2>${list}
+    ${none.length && all.length ? `<p class="small">ไม่ได้ตอบ${many ? ` ${none.length} คน` : `: ${none.map(p => esc(p.name)).join(', ')}`}</p>` : ''}
     ${smp ? `<p class="small">ตอบผ่านได้ 10 บวกโบนัส ข้อนี้มีคำตอบที่ผ่านแล้วรวม ${+smp} ครั้งจากทุกเกม</p>` : ''}</section>
     ${can ? `<button class="go" id="next"></button>` : ''}<p class="center on-sun small" id="auto"></p>
-    <section class="card"><h3>คะแนนตอนนี้</h3>${rankRows(ranking())}</section>`;
+    <section class="card"><h3>คะแนนตอนนี้</h3>${rankBox(ranking())}</section>`;
   },
   ended: () => {
     const a = ranking(), t = a.slice(0, 3), win = a.filter(p => p.r === 1), order = [t[1], t[0], t[2]];
-    return `<section class="card"><h2 class="center">${win.length > 1 ? 'เสมอกันที่ 1: ' : 'ที่ 1 คือ '}${win.map(p => esc(p.name)).join(' กับ ')}</h2>
+    return `<section class="card"><h2 class="center">${win.length > 3 ? `ที่ 1 เสมอกัน ${win.length} คน` : `${win.length > 1 ? 'เสมอกันที่ 1: ' : 'ที่ 1 คือ '}${win.map(p => esc(p.name)).join(' กับ ')}`}</h2>
       <div class="pod">${order.map((p, i) => p ? `<div class="p${[2, 1, 3][i]}">${avatar(p)}<span>${esc(p.name)}</span><i>${p.score}</i></div>` : '<div></div>').join('')}</div>
-      ${rankRows(a)}</section>
+      ${rankBox(a)}</section>
       ${S.best ? `<section class="card center T${+S.best.tier}"><p><b>คำเด็ดประจำเกม</b></p><h2 class="q">“${esc(S.best.label)}”</h2><p>${esc(S.best.name)} ได้ +${+S.best.points} จากข้อ “${esc(S.best.question)}”</p></section>` : ''}
       ${isMe(S.host) ? '<button class="go" id="start">เล่นอีกเกม</button>' : `<p class="center on-sun"><b>รอ ${nm(S.host)} กดเล่นอีกเกม</b></p>`}`;
   }
@@ -467,18 +496,27 @@ const BIND = {
     const i = $('#ans'); i.value = draft; i.oninput = () => draft = i.value; i.focus({ preventScroll: true });
     f.onsubmit = e => { e.preventDefault(); if (!draft.trim()) return toast('พิมพ์คำตอบก่อนนะ'); act('wg_answer', { p_text: draft }) };
   },
-  judging() {
-    if (!isMe(S.picker)) return;
-    if (!groups) {
-      const m = new Map();
-      for (const a of S.answers) { if (!m.has(a.key)) m.set(a.key, { items: [], known: a.known, auto: a.auto, ok: a.auto ? true : null }); m.get(a.key).items.push(a) }
-      groups = [...m.values()].sort((x, y) => !!x.auto - !!y.auto); // คำที่ต้องตัดสินขึ้นก่อน
-    }
-    drawJudge();
-    $('#done').onclick = () => act('wg_judge', { p_groups: groups.map(g => ({ ids: g.items.map(a => a.id), ok: g.ok === true })) });
+  judging(fresh) {
+    if (fresh) { beep(587); beep(740, .16, .12) }
+    const d = $('#done'); if (!d) return;
+    const todo = S.answers.filter(a => !a.mine && !a.auto);
+    const draw = () => {
+      app.querySelectorAll('.v').forEach(v => {
+        const ok = ballot.get(v.dataset.k); v.className = 'v' + (ok === true ? ' yes' : ok === false ? ' no' : '');
+        v.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', ok === b.classList.contains('y')));
+      });
+      const n = todo.filter(a => !ballot.has(a.key)).length;
+      d.textContent = n && n < todo.length ? `ส่งโหวต (งดออกเสียง ${n} คำ)` : n ? 'งดออกเสียง' : 'ส่งโหวต';
+    };
+    app.querySelectorAll('.v button').forEach(b => b.onclick = () => { // กดซ้ำปุ่มเดิมคือยกเลิก
+      const k = b.parentNode.dataset.k, ok = b.classList.contains('y');
+      ballot.get(k) === ok ? ballot.delete(k) : ballot.set(k, ok); draw();
+    });
+    d.onclick = () => act('wg_vote', { p_round: S.rid, p_votes: [...ballot].map(([key, ok]) => ({ key, ok })) });
+    draw();
   },
   result(fresh) {
-    if (fresh) S.results.forEach((r, i) => beep(r.ok ? 340 + r.tier * 110 : 160, .25, i * .55));
+    if (fresh) (S.results.length > 12 ? S.results.slice(-5) : S.results).forEach((r, i, a) => beep(r.ok ? 340 + r.tier * 110 : 160, .25, i * (a.length < S.results.length ? .3 : .55)));
     const b = $('#next'); if (b) b.onclick = () => act('wg_next');
   },
   ended(fresh) {
@@ -517,36 +555,6 @@ function drawFind() {
   app.querySelectorAll('[data-q]').forEach(b => b.onclick = () => act('wg_pick', { p_question: +b.dataset.q }));
 }
 
-function drawJudge() {
-  const el = $('#jl');
-  el.innerHTML = (picked != null ? '<p class="note">แตะ “รวมตรงนี้” ที่คำซึ่งมีความหมายเดียวกัน</p>' : '') + groups.map((g, i) => {
-    const words = [...new Set(g.items.map(a => a.text))];
-    return `<div class="g ${g.ok === true ? 'yes' : g.ok === false ? 'no' : ''} ${picked === i ? 'sel' : ''}"><div><h3>${words.map(esc).join(' = ')}</h3>
-    <p class="small">${g.items.length > 1 ? `ตอบเหมือนกัน ${g.items.length} คน, ` : ''}${g.auto ? (g.ok ? 'มีในคลัง ให้ผ่านไว้ก่อน' : 'มีในคลัง แต่คุณให้ไม่ผ่าน') : g.known ? 'เคยมีคนให้ผ่านมาแล้ว คุณตัดสินเลย' : 'ไม่มีในคลัง คุณตัดสินเลย'}</p></div>
-    <div class="yn"><button class="y" data-i="${i}" data-a="y" aria-pressed="${g.ok === true}">ผ่าน</button><button class="n" data-i="${i}" data-a="n" aria-pressed="${g.ok === false}">ไม่ผ่าน</button>
-    ${groups.length > 1 ? `<button data-i="${i}" data-a="m">${picked == null ? 'รวมคำ' : picked === i ? 'ยกเลิก' : 'รวมตรงนี้'}</button>` : ''}</div>
-    ${g.merged ? `<button class="quiet" data-i="${i}" data-a="s">แยกคำที่รวมไว้</button>` : ''}</div>`;
-  }).join('');
-  el.querySelectorAll('button').forEach(b => b.onclick = () => {
-    const i = +b.dataset.i, g = groups[i];
-    if (b.dataset.a === 'y') g.ok = true;
-    if (b.dataset.a === 'n') g.ok = false;
-    if (b.dataset.a === 's') groups.splice(i, 1, ...g.merged);
-    if (b.dataset.a === 'm') {
-      if (picked == null) picked = i;
-      else if (picked === i) picked = null;
-      else {
-        const x = groups[picked];
-        groups[i] = { items: [...g.items, ...x.items], known: g.known || x.known, auto: g.auto || x.auto, ok: g.ok ?? x.ok, merged: [...(g.merged || [g]), ...(x.merged || [x])] };
-        groups.splice(picked, 1); picked = null;
-      }
-    }
-    drawJudge();
-  });
-  const n = groups.filter(g => g.ok == null).length, d = $('#done');
-  d.disabled = n > 0; d.textContent = n ? `เหลืออีก ${n} คำที่ยังไม่ตัดสิน` : 'ยืนยันผลตรวจ';
-}
-
 // ---------- นาฬิกา ----------
 let auto = '';
 function frame() {
@@ -561,8 +569,8 @@ function frame() {
   const a = $('#auto'); if (a) a.textContent = `ไปต่อเองใน ${s} วินาที`;
   // หมดเวลาแล้วยังไม่กดส่ง: ส่งคำที่พิมพ์ค้างไว้ให้
   if (S.phase === 'answering' && !left && draft.trim() && $('#af') && auto !== S.rid && !waiting.has('wg_answer')) { auto = S.rid; act('wg_answer', { p_text: draft }) }
-  // หมดเวลาตรวจแต่ตัดสินครบแล้ว ส่งผลที่กดไว้ให้เลย
-  if (S.phase === 'judging' && !left && $('#done') && !$('#done').disabled && auto !== 'J' + S.rid && !waiting.has('wg_judge')) { auto = 'J' + S.rid; $('#done').click() }
+  // หมดเวลาโหวต ส่งคำที่กดไว้ให้เลย
+  if (S.phase === 'judging' && !left && $('#done') && ballot.size && auto !== 'J' + S.rid && !waiting.has('wg_judge')) { auto = 'J' + S.rid; $('#done').click() }
 }
 setInterval(frame, 200);
 

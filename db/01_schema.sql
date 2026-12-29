@@ -18,7 +18,7 @@ create table wordgame.answers (
   label text not null,
   seeded boolean not null default false,
   times int not null default 0,
-  approvals int not null default 0 -- จำนวนรอบที่คนตั้งคำถามกดให้ผ่าน (นับรอบละ 1)
+  approvals int not null default 0 -- จำนวนรอบที่คนตั้งคำถามโหวตให้ผ่าน (นับข้อละ 1)
 );
 create index on wordgame.answers(question_id);
 
@@ -95,10 +95,28 @@ create table wordgame.submissions (
   base int not null default 0,
   bonus int not null default 0,
   points int not null default 0,
+  yes int not null default 0, -- ผลโหวตของคำนี้
+  no int not null default 0,
   unique (round_id, player_id)
 );
 create index on wordgame.submissions(player_id);
 create index on wordgame.submissions(answer_id);
+
+-- ใครส่งใบโหวตของข้อนี้แล้ว และกดคำไหนว่าอย่างไร (key มาจาก round_words)
+create table wordgame.ballots (
+  round_id uuid not null references wordgame.rounds(id) on delete cascade,
+  player_id uuid not null references wordgame.players(id) on delete cascade,
+  primary key (round_id, player_id)
+);
+create index on wordgame.ballots(player_id);
+create table wordgame.votes (
+  round_id uuid not null references wordgame.rounds(id) on delete cascade,
+  key text not null,
+  player_id uuid not null references wordgame.players(id) on delete cascade,
+  ok boolean not null,
+  primary key (round_id, key, player_id)
+);
+create index on wordgame.votes(player_id);
 
 alter table wordgame.questions enable row level security;
 alter table wordgame.answers enable row level security;
@@ -107,6 +125,8 @@ alter table wordgame.rooms enable row level security;
 alter table wordgame.players enable row level security;
 alter table wordgame.rounds enable row level security;
 alter table wordgame.submissions enable row level security;
+alter table wordgame.ballots enable row level security;
+alter table wordgame.votes enable row level security;
 
 create function wordgame.norm(t text) returns text language sql immutable set search_path = '' as $$
   select regexp_replace(lower(coalesce(t,'')), '[\s!-/:-@\[-`{-~\u200b-\u200d\ufeff]', '', 'g')
@@ -116,7 +136,7 @@ create function wordgame.is_on(p wordgame.players) returns boolean language sql 
   select not p.has_left and p.seen_at > now() - interval '40 seconds'
 $$;
 
--- คำที่ให้ผ่านไว้ก่อน (คนตรวจยังกดไม่ผ่านได้): คำในคลังเดิม หรือคำใหม่ที่เคยถูกกดให้ผ่านมาแล้ว 3 รอบ
+-- คำที่ให้ผ่านไว้ก่อน (โหวตไม่ผ่านได้): คำในคลังเดิม หรือคำใหม่ที่เคยถูกโหวตให้ผ่านมาแล้ว 3 ข้อ
 create function wordgame.trusted(a wordgame.answers) returns boolean language sql immutable set search_path = '' as $$
   select coalesce(a.seeded or a.approvals >= 3, false)
 $$;
@@ -194,29 +214,56 @@ begin
   perform wordgame.set_phase(r, 'answering', 30);
 end $$;
 
--- คำตอบของข้อนี้เป็นคำที่ผ่านไว้ก่อนแล้วทั้งหมด คนตรวจแค่ดูว่าจะค้านคำไหนไหม
-create function wordgame.all_trusted(rid uuid) returns boolean language sql stable set search_path = '' as $$
-  select not exists(select 1 from wordgame.rounds d
+-- คำตอบของข้อนี้ คำเดียวกันได้ key เดียวกัน
+create function wordgame.round_words(rid uuid) returns table(id uuid, player_id uuid, body text, key text, auto boolean)
+language sql stable set search_path = '' as $$
+  select s.id, s.player_id, s.body, coalesce(l.answer_id::text, 'n' || wordgame.norm(s.body)), coalesce(wordgame.trusted(x), false)
+  from wordgame.rounds d
     join wordgame.submissions s on s.round_id = d.id
     left join wordgame.aliases l on l.question_id = d.question_id and l.norm = wordgame.norm(s.body)
     left join wordgame.answers x on x.id = l.answer_id
-    where d.id = rid and wordgame.trusted(x) is not true)
+  where d.id = rid
 $$;
 
 create function wordgame.close_answers(r uuid) returns void language plpgsql set search_path = '' as $$
-declare rid uuid;
+declare rid uuid; n int;
 begin
   select round_id into rid from wordgame.rooms where id = r;
   if not exists(select 1 from wordgame.submissions where round_id = rid) then
     perform wordgame.set_phase(r, 'result', 25);
-  else
-    perform wordgame.set_phase(r, 'judging', case when wordgame.all_trusted(rid) then 20 else 120 end);
+    return;
   end if;
+  -- คนยิ่งเยอะยิ่งให้เวลาโหวตนาน ถ้าไม่มีคำใหม่เลยให้ครึ่งเดียว
+  select count(*) into n from wordgame.players p where p.room_id = r and wordgame.is_on(p);
+  perform wordgame.set_phase(r, 'judging', case
+    when exists(select 1 from wordgame.round_words(rid) w where not w.auto) then least(120, 22 + 2 * n)
+    else least(60, 16 + n) end);
+end $$;
+
+-- นับโหวตแล้วคิดคะแนน
+--   คำใหม่: ผ่านเมื่อเสียงผ่านไม่น้อยกว่าเสียงไม่ผ่าน (เสมอกันให้ผ่าน)
+--   คำในคลัง: ผ่านไว้ก่อน ตกเมื่อเกินครึ่งของคนที่ส่งใบโหวตกดไม่ผ่าน
+--   เจ้าของคำไม่มีสิทธิ์โหวตคำตัวเอง
+create function wordgame.finish_vote(r uuid) returns void language plpgsql set search_path = '' as $$
+declare rid uuid; g jsonb;
+begin
+  select round_id into rid from wordgame.rooms where id = r;
+  with w as materialized (select * from wordgame.round_words(rid)),
+  k as (select w.key, bool_or(w.auto) auto, array_agg(w.id) ids, array_agg(w.player_id) own from w group by w.key),
+  t as (select k.*,
+      (select count(*) from wordgame.votes v where v.round_id = rid and v.key = k.key and v.ok)::int y,
+      (select count(*) from wordgame.votes v where v.round_id = rid and v.key = k.key and not v.ok)::int n,
+      (select count(*) from wordgame.ballots b where b.round_id = rid and b.player_id <> all(k.own))::int b from k),
+  c as (select t.ids, t.n, case when t.auto then t.b - t.n else t.y end y,
+      case when t.auto then t.n * 2 <= t.b else t.y >= t.n end ok from t),
+  u as (update wordgame.submissions s set yes = c.y, no = c.n from c where s.id = any(c.ids))
+  select jsonb_agg(jsonb_build_object('ids', to_jsonb(c.ids), 'ok', c.ok)) into g from c;
+  perform wordgame.score_round(r, coalesce(g, '[]'));
 end $$;
 
 -- เดินเกมต่อเมื่อหมดเวลาหรือมีคนหลุด (ต้องล็อกห้องแล้ว)
 create function wordgame.tick(r uuid) returns void language plpgsql set search_path = '' as $$
-declare m wordgame.rooms; pk wordgame.players; h wordgame.players; nh uuid;
+declare m wordgame.rooms; pk wordgame.players; h wordgame.players; nh uuid; own uuid[];
 begin
   select * into m from wordgame.rooms where id = r;
   if m.phase = 'closed' then return; end if;
@@ -228,19 +275,22 @@ begin
   if m.phase in ('lobby','ended') then return; end if;
   select * into pk from wordgame.players where id = m.picker_id;
 
-  if m.phase = 'judging' and (now() > m.deadline + interval '2 seconds' or not wordgame.is_on(pk)) and wordgame.all_trusted(m.round_id) then
-    perform wordgame.score_round(r, '[]'); -- ไม่มีใครค้าน ผ่านทั้งหมด
-  elsif m.phase in ('picking','judging') and not wordgame.is_on(pk) then
-    if m.phase = 'picking' then -- ยังไม่ได้ถาม ถ้ากลับมาทันในรอบนี้จะได้ถาม
-      update wordgame.players set asked_round = m.round_no - 1 where id = pk.id;
+  if m.phase = 'judging' then
+    -- จบโหวตเมื่อหมดเวลา หรือทุกคนที่อยู่และมีคำให้โหวตส่งครบแล้ว
+    -- (ถ้าทุกคำตอบเป็นคำเดียวกันหมด เจ้าของคำไม่มีอะไรให้โหวต)
+    select case when count(distinct w.key) = 1 then array_agg(w.player_id) else '{}' end into own from wordgame.round_words(m.round_id) w;
+    if now() > m.deadline + interval '2 seconds' or not exists(select 1 from wordgame.players p
+        where p.room_id = r and wordgame.is_on(p) and p.id <> all(own)
+          and not exists(select 1 from wordgame.ballots b where b.round_id = m.round_id and b.player_id = p.id)) then
+      perform wordgame.finish_vote(r);
     end if;
+  elsif m.phase = 'picking' and not wordgame.is_on(pk) then
+    -- ยังไม่ได้ถาม ถ้ากลับมาทันในรอบนี้จะได้ถาม
+    update wordgame.players set asked_round = m.round_no - 1 where id = pk.id;
     update wordgame.rooms set notice = pk.name || ' หลุดไป เลยส่งตาให้คนถัดไป' where id = r;
     perform wordgame.next_turn(r, false);
   elsif m.phase = 'picking' and now() > m.deadline then
     perform wordgame.begin_round(r, m.choices[1]);
-  elsif m.phase = 'judging' and now() > m.deadline + interval '2 seconds' then
-    update wordgame.rooms set notice = pk.name || ' ตรวจไม่ทัน ข้อนี้ไม่คิดคะแนน' where id = r;
-    perform wordgame.next_turn(r, false);
   elsif m.phase = 'answering' and (now() > m.deadline + interval '2 seconds' or (
       exists(select 1 from wordgame.submissions where round_id = m.round_id) and not exists(
         select 1 from wordgame.players p where p.room_id = r and p.id <> m.picker_id and wordgame.is_on(p)
@@ -292,7 +342,7 @@ begin
   if m.id is null then raise exception 'WG:ไม่พบห้องเลขนี้ ลองเช็กเลขอีกครั้ง'; end if;
   select count(*) filter (where not has_left), coalesce(max(seat),0), coalesce(max(turn),0) into cnt, mx, mt
     from wordgame.players where room_id = m.id;
-  if cnt >= 12 then raise exception 'WG:ห้องนี้เต็มแล้ว (12 คน)'; end if;
+  if cnt >= 50 then raise exception 'WG:ห้องนี้เต็มแล้ว (50 คน)'; end if;
   if exists(select 1 from wordgame.players where room_id = m.id and not has_left and lower(name) = lower(n)) then
     raise exception 'WG:มีคนใช้ชื่อนี้ในห้องแล้ว ลองชื่ออื่น'; end if;
   insert into wordgame.players(room_id, name, seat, turn) values (m.id, n, mx + 1, mt + 1) returning * into p;
@@ -366,7 +416,7 @@ declare p wordgame.players := wordgame.enter(p_token); m wordgame.rooms;
 begin
   select * into m from wordgame.rooms where id = p.room_id;
   if m.phase <> 'answering' or now() > m.deadline + interval '2 seconds' then raise exception 'WG:หมดเวลาแล้ว'; end if;
-  if m.picker_id = p.id then raise exception 'WG:ข้อนี้คุณเป็นคนตรวจ'; end if;
+  if m.picker_id = p.id then raise exception 'WG:ข้อนี้คุณเป็นคนถาม'; end if;
   if wordgame.norm(t) = '' then raise exception 'WG:พิมพ์คำตอบก่อนนะ'; end if;
   if char_length(t) > 40 then raise exception 'WG:คำตอบยาวได้ไม่เกิน 40 ตัวอักษร'; end if;
   insert into wordgame.submissions(round_id, player_id, body) values (m.round_id, p.id, t) on conflict do nothing;
@@ -385,7 +435,7 @@ begin
 
   -- 1) ผูกแต่ละกลุ่มเข้ากับคำในคลัง ถ้าไม่มีให้เพิ่มคำใหม่
   for g in select * from jsonb_array_elements(p_groups) loop
-    if (g->>'ok')::boolean is false then -- คนตรวจกดไม่ผ่านได้ทุกคำ รวมถึงคำในคลัง
+    if (g->>'ok')::boolean is false then -- โหวตไม่ผ่านได้ทุกคำ รวมถึงคำในคลัง
       update wordgame.submissions s set ok = false
         where s.round_id = m.round_id and s.ok is null and s.id::text in (select jsonb_array_elements_text(g->'ids'));
     end if;
@@ -407,8 +457,8 @@ begin
       where s.round_id = m.round_id and s.ok is null and s.id::text in (select jsonb_array_elements_text(g->'ids'));
   end loop;
   update wordgame.answers set approvals = approvals + 1
-    where not seeded and id in (select answer_id from wordgame.submissions where round_id = m.round_id and ok);
-  -- คำในคลังที่คนตรวจไม่ได้ค้าน ผ่านให้เลย
+    where not seeded and id in (select answer_id from wordgame.submissions where round_id = m.round_id and ok and yes > no);
+  -- คำในคลังที่ไม่ถูกโหวตตก ผ่านให้เลย
   update wordgame.submissions s set ok = true, answer_id = x.id, label = x.label
     from wordgame.aliases l join wordgame.answers x on x.id = l.answer_id
     where s.round_id = m.round_id and s.ok is null and l.question_id = q and l.norm = wordgame.norm(s.body) and wordgame.trusted(x);
@@ -436,15 +486,32 @@ begin
   perform wordgame.set_phase(m.id, 'result', 25);
 end $$;
 
-create function public.wg_judge(p_token uuid, p_groups jsonb) returns void
+-- p_votes: [{"key": "...", "ok": true}] คำที่ไม่ได้กดไม่ต้องส่ง ส่งได้คนละครั้งต่อข้อ
+create function public.wg_vote(p_token uuid, p_round uuid, p_votes jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare p wordgame.players := wordgame.enter(p_token); m wordgame.rooms;
 begin
   select * into m from wordgame.rooms where id = p.room_id;
-  if m.phase <> 'judging' or m.picker_id <> p.id then return; end if;
-  if jsonb_typeof(p_groups) is distinct from 'array' or jsonb_array_length(p_groups) > 12 then
-    raise exception 'WG:ข้อมูลการตรวจไม่ถูกต้อง'; end if;
-  perform wordgame.score_round(m.id, p_groups);
+  if m.phase <> 'judging' or m.round_id is distinct from p_round then return; end if;
+  if jsonb_typeof(p_votes) is distinct from 'array' or jsonb_array_length(p_votes) > 50 then
+    raise exception 'WG:ข้อมูลโหวตไม่ถูกต้อง'; end if;
+  insert into wordgame.ballots values (m.round_id, p.id) on conflict do nothing;
+  if not found then return; end if;
+  insert into wordgame.votes(round_id, key, player_id, ok)
+    select m.round_id, k.key, p.id, (v->>'ok')::boolean
+    from jsonb_array_elements(p_votes) v
+      join (select w.key from wordgame.round_words(m.round_id) w group by w.key having p.id <> all(array_agg(w.player_id))) k on k.key = v->>'key'
+    where jsonb_typeof(v->'ok') = 'boolean'
+    on conflict do nothing;
+  update wordgame.rooms set v = v + 1 where id = m.id;
+  perform wordgame.tick(m.id);
+end $$;
+
+-- หน้าเว็บรุ่นเก่าที่เปิดค้างไว้: ไม่มีการตรวจคนเดียวแล้ว
+create function public.wg_judge(p_token uuid, p_groups jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  raise exception 'WG:เกมมีรุ่นใหม่ รีเฟรชหน้าเว็บก่อนนะ';
 end $$;
 
 create function public.wg_next(p_token uuid) returns void
@@ -466,8 +533,9 @@ begin
   if p.seen_at < now() - interval '5 seconds' then
     update wordgame.players set seen_at = now() where id = p.id;
   end if;
-  perform 1 from wordgame.rooms where id = p.room_id for update;
-  perform wordgame.tick(p.room_id);
+  -- ถ้ามีคนอื่นล็อกห้องอยู่ไม่ต้องรอ คนนั้นหรือรอบถามถัดไปจะเดินเกมให้เอง
+  perform 1 from wordgame.rooms where id = p.room_id for update skip locked;
+  if found then perform wordgame.tick(p.room_id); end if;
   select * into m from wordgame.rooms where id = p.room_id;
   if m.phase = 'closed' then raise exception 'WG_GONE'; end if;
   if m.v = p_v then return jsonb_build_object('v', m.v, 'same', true); end if;
@@ -479,11 +547,12 @@ begin
 
   o := jsonb_build_object('turn', done, 'turns', done + todo, 'last', todo = 0 and m.round_no >= m.rounds, 'v', m.v, 'code', m.code, 'phase', m.phase, 'round', m.round_no, 'rounds', m.rounds,
     'rid', coalesce(m.round_id::text, m.game_no || '-' || m.round_no || '-' || coalesce(m.picker_id::text,'')),
-    'left_ms', greatest(0, extract(epoch from m.deadline - now()) * 1000)::int, 'notice', m.notice,
+    'span_ms', (extract(epoch from m.deadline - m.phase_at) * 1000)::int, 'left_ms', greatest(0, extract(epoch from m.deadline - now()) * 1000)::int, 'notice', m.notice,
     'me', p.id, 'host_asks', m.host_asks, 'host', m.host_id, 'picker', m.picker_id,
     'players', (select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'seat', x.seat, 'score', x.score,
         'on', wordgame.is_on(x), 'gone', x.has_left,
-        'sent', exists(select 1 from wordgame.submissions s where s.round_id = m.round_id and s.player_id = x.id)) order by x.seat)
+        'sent', case when m.phase = 'judging' then exists(select 1 from wordgame.ballots b where b.round_id = m.round_id and b.player_id = x.id)
+          else exists(select 1 from wordgame.submissions s where s.round_id = m.round_id and s.player_id = x.id) end) order by x.seat)
       from wordgame.players x where x.room_id = m.id
         and (not x.has_left or (m.phase in ('result','ended') and x.score > 0))));
 
@@ -497,16 +566,14 @@ begin
   end if;
   if m.phase = 'answering' then
     o := o || jsonb_build_object('mine', (select body from wordgame.submissions where round_id = m.round_id and player_id = p.id));
-  elsif m.phase = 'judging' then -- ไม่ส่งชื่อเจ้าของคำตอบ คนตรวจจะได้ไม่ลำเอียง
-    o := o || jsonb_build_object('answers', (select jsonb_agg(jsonb_build_object('id', s.id, 'text', s.body,
-        'key', coalesce(l.answer_id::text, 'n' || wordgame.norm(s.body)), 'known', x.label, 'auto', wordgame.trusted(x)) order by s.id)
-      from wordgame.submissions s
-      left join wordgame.aliases l on l.question_id = q.id and l.norm = wordgame.norm(s.body)
-      left join wordgame.answers x on x.id = l.answer_id
-      where s.round_id = m.round_id));
+  elsif m.phase = 'judging' then -- ไม่ส่งชื่อเจ้าของคำตอบ จะได้โหวตที่คำ ไม่ใช่ที่คน
+    o := o || jsonb_build_object('answers', (select jsonb_agg(jsonb_build_object('key', k.key, 'texts', k.texts, 'n', k.n, 'auto', k.auto, 'mine', k.mine)
+        order by k.auto, md5(k.key || m.round_id::text)) from (
+      select w.key, to_jsonb(array_agg(distinct w.body)) texts, count(*) n, bool_or(w.auto) auto, bool_or(w.player_id = p.id) mine
+      from wordgame.round_words(m.round_id) w group by w.key) k));
   elsif m.phase = 'result' then
     o := o || jsonb_build_object('results', (select coalesce(jsonb_agg(jsonb_build_object('player', s.player_id, 'text', s.body,
-        'ok', s.ok, 'label', s.label, 'tier', s.tier, 'pct', s.pct, 'sample', s.sample, 'bonus', s.bonus, 'points', s.points)
+        'ok', s.ok, 'label', s.label, 'tier', s.tier, 'pct', s.pct, 'sample', s.sample, 'bonus', s.bonus, 'points', s.points, 'yes', s.yes, 'no', s.no)
         order by s.points, s.id), '[]'::jsonb) from wordgame.submissions s where s.round_id = m.round_id));
   elsif m.phase = 'ended' then
     o := o || jsonb_build_object('best', (select jsonb_build_object('name', x.name, 'label', s.body, 'question', y.body, 'points', s.points, 'tier', s.tier)
