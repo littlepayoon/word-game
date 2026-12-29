@@ -130,7 +130,7 @@ const store = {
   get(k) { try { return localStorage.getItem('wg_' + k) } catch { return null } },
   set(k, v) { try { v == null ? localStorage.removeItem('wg_' + k) : localStorage.setItem('wg_' + k, v) } catch {} }
 };
-// ต้องตรงกับ wg_judge ในฐานข้อมูล
+// ต้องตรงกับ wordgame.score_round ในฐานข้อมูล
 const TIER = ['ไม่ผ่าน', 'ทั่วไป', 'ธรรมดา', 'ไม่ธรรมดา', 'หายาก', 'แรร์', 'ตำนาน'];
 const BONUS = [['40% ขึ้นไป', 0], ['20 ถึง 40%', 5], ['10 ถึง 20%', 10], ['5 ถึง 10%', 20], ['2 ถึง 5%', 35], ['ไม่ถึง 2%', 50]];
 const LET = [...'กขคงจฉชซญดตถทนบปผฝพฟมยรลวสหอฮ'], COL = ['#ff7aa2', '#5cc8ff', '#7fe08a', '#c79bff', '#ff9a4d', '#4fdccb', '#fff07a', '#ff8f8f', '#9db4ff', '#d3ee5e', '#ffb3e6', '#b9c4d6'];
@@ -570,7 +570,7 @@ function frame() {
   // หมดเวลาแล้วยังไม่กดส่ง: ส่งคำที่พิมพ์ค้างไว้ให้
   if (S.phase === 'answering' && !left && draft.trim() && $('#af') && auto !== S.rid && !waiting.has('wg_answer')) { auto = S.rid; act('wg_answer', { p_text: draft }) }
   // หมดเวลาโหวต ส่งคำที่กดไว้ให้เลย
-  if (S.phase === 'judging' && !left && $('#done') && ballot.size && auto !== 'J' + S.rid && !waiting.has('wg_judge')) { auto = 'J' + S.rid; $('#done').click() }
+  if (S.phase === 'judging' && !left && $('#done') && ballot.size && auto !== 'J' + S.rid && !waiting.has('wg_vote')) { auto = 'J' + S.rid; $('#done').click() }
 }
 setInterval(frame, 200);
 
