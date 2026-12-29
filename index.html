@@ -109,6 +109,20 @@ details.in{border-top:2px dashed var(--ink);padding-top:6px}details.in .judge,de
 .pod .p1 i{height:112px;background:var(--pink);color:#fff}.pod .p2 i{height:78px}.pod .p3 i{height:54px;background:var(--leaf)}
 /* ห้องคนเยอะ: ป้ายชื่อเล็ก */
 .names{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.crew>.names{width:100%;display:flex}.names span{border:2px solid var(--ink);border-radius:99px;background:#fff;padding:1px 10px;font-size:15px;font-weight:600}.names .off{opacity:.45}.names .me{background:var(--sky)}
+/* คุณพยูน พิธีกร: payoon.webp มี 12 หน้า เรียง 4 x 3 */
+.py{display:block;flex:none;width:92px;aspect-ratio:240/208;background:url(payoon.webp) calc(var(--f)*100%/3) calc(var(--r)*50%)/400% 300%}
+.mc{display:flex;align-items:center;gap:16px}
+.mc p{position:relative;flex:1;background:var(--paper);border:3px solid var(--ink);border-radius:18px;padding:10px 14px;font-weight:600;line-height:1.45;text-align:left;overflow-wrap:anywhere}
+.mc p:before{content:"";position:absolute;left:-10px;top:50%;width:14px;height:14px;margin-top:-7px;background:inherit;border:solid var(--ink);border-width:0 0 3px 3px;transform:rotate(45deg)}
+.mc.late{animation:in .4s both cubic-bezier(.2,1.5,.5,1)}
+.clock.face{grid-template-columns:58px 1fr 52px}.clock .py{width:58px}
+.clock.hot .py{animation:shake .25s linear infinite}
+@keyframes shake{25%{transform:translateX(-2px) rotate(-3deg)}75%{transform:translateX(2px) rotate(3deg)}}
+.how{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:10px}
+.how li{counter-increment:n;display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center;font-weight:600}
+.how li:before{content:counter(n);font:700 18px/30px Mitr;text-align:center;background:var(--sky);border:2px solid var(--ink);border-radius:50%;width:34px;height:34px}
+.fb{display:flex;align-items:center;justify-content:center;gap:12px;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:8px 16px;font:600 18px/1.3 Mitr,"Noto Sans Thai",Tahoma,sans-serif;text-decoration:none;min-height:50px}
+.fb .py{width:46px}.fb:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 body.busy button.go{opacity:.7}
 #toast{position:fixed;left:16px;right:16px;bottom:18px;margin:auto;width:fit-content;max-width:min(520px,calc(100% - 32px));background:var(--ink);color:#fff;border-radius:14px;padding:12px 18px;font-weight:600;z-index:9}
 details{font-weight:500}details.card{display:block;padding:8px 18px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
@@ -148,13 +162,19 @@ function mascot(i, x = 0, y = 0, cls = '') {
   <text x="50" y="76" text-anchor="middle" font-family="Mitr" font-weight="700" font-size="40" fill="#24123f">${l}</text></g></g>`;
 }
 const avatar = p => `<svg class="av" viewBox="0 0 100 100" aria-hidden="true">${mascot(p.seat - 1)}</svg>`;
+// ---------- คุณพยูน พิธีกรของเกม ----------
+const FACE = ['plain', 'happy', 'cry', 'bored', 'gloom', 'sly', 'sweat', 'wow', 'left', 'right', 'calm', 'wince'];
+const faceAt = f => { const i = FACE.indexOf(f); return `--f:${i % 4};--r:${i >> 2}` };
+const payoon = f => `<span class="py" style="${faceAt(f)}" aria-hidden="true"></span>`;
+const say = (f, text, delay) => `<div class="mc ${delay == null ? '' : 'late'}" ${delay ? `style="animation-delay:${delay}s"` : ''}>${payoon(f)}<p>${text}</p></div>`;
+const PAGE = '<a class="fb" href="https://www.facebook.com/littlepayoon" target="_blank" rel="noopener">' + payoon('happy') + 'ไปเพจ คุณพยูน</a>';
 const bubble = (x, y, w, t, pts, fill) => `<g transform="translate(${x} ${y})"><path d="M14 0H${w - 14}Q${w} 0 ${w} 14V44Q${w} 58 ${w - 14} 58H${w / 2 + 12}L${w / 2} 72 ${w / 2 - 10} 58H14Q0 58 0 44V14Q0 0 14 0Z" fill="${fill}" stroke="#24123f" stroke-width="4"/>
   <text x="${w / 2}" y="25" text-anchor="middle" font-family="Anuphan" font-weight="700" font-size="17" fill="#24123f">${t}</text><text x="${w / 2}" y="48" text-anchor="middle" font-family="Mitr" font-weight="700" font-size="20" fill="#24123f">${pts}</text></g>`;
-const HERO = `<svg viewBox="0 0 480 232" role="img" aria-label="ตัวการ์ตูนตัวอักษรไทยสามตัวแข่งกันตอบคำถาม">
+const HERO = `<svg viewBox="0 0 480 232" role="img" aria-label="คุณพยูนเป็นพิธีกร มีตัวการ์ตูนตัวอักษรไทยสองตัวแข่งกันตอบคำถาม">
   <g stroke="#ffd96b" stroke-width="26">${[...Array(9)].map((_, i) => { const a = Math.PI * (i / 8); return `<path d="M240 232L${(240 - 420 * Math.cos(a)).toFixed()} ${(232 - 420 * Math.sin(a)).toFixed()}"/>` }).join('')}</g>
   <path d="M0 232V196Q120 160 240 186T480 180V232Z" fill="#2fbf71" stroke="#24123f" stroke-width="4"/>
-  ${bubble(14, 26, 122, 'ห่วงยาง', '+10', '#c9c4d1')}${bubble(172, 4, 136, 'ลูกบอลชายหาด', '+25', '#6fe08c')}${bubble(344, 26, 122, 'แม่ยาย', '+65', '#ffb01f')}
-  ${mascot(0, 25, 108, 'hop')}${mascot(1, 190, 92, 'hop')}${mascot(4, 355, 108, 'hop')}</svg>`;
+  ${bubble(14, 26, 122, 'ห่วงยาง', '+10', '#c9c4d1')}${bubble(164, 4, 152, 'สวัสดี เราคุณพยูน', 'พิธีกรเอง', '#fffdf6')}${bubble(344, 26, 122, 'แม่ยาย', '+65', '#ffb01f')}
+  ${mascot(0, 25, 108, 'hop')}<g class="hop"><svg x="171" y="88" width="138" height="120" viewBox="240 0 240 208"><image href="payoon.webp" width="960" height="624"/></svg></g>${mascot(4, 355, 108, 'hop')}</svg>`;
 
 // ---------- เสียง ----------
 let ac, mute = store.get('mute') === '1';
@@ -308,16 +328,20 @@ function home(msg) {
     <label id="jo">เลขห้อง<input id="code" class="codein" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" value="${code}"></label>
     <button class="go" id="go"></button>
   </form>
-  <details class="card"><summary>วิธีเล่น</summary><ul>
-    <li>ตอนสร้างห้อง เลือกได้ว่าจะผลัดกันถาม หรือให้เจ้าของห้องถามคนเดียว</li>
-    <li>ถ้าผลัดกันถาม ทุกคนได้ตั้งคำถามครบคนละข้อ นับเป็น 1 รอบ ถ้าเจ้าของห้องถามคนเดียว 1 คำถามคือ 1 รอบ</li>
-    <li>คนถามพิมพ์หาคำถามในคลัง หรือเลือกจากข้อที่สุ่มมา คนที่เหลือมีเวลาตอบ 30 วินาที คนละ 1 คำตอบ เล่นได้สูงสุดห้องละ 50 คน</li>
-    <li>ทุกคนรวมถึงคนถามช่วยกันโหวตว่าคำไหนผ่าน โดยไม่เห็นว่าใครตอบ และโหวตคำของตัวเองไม่ได้ คำใหม่ผ่านถ้าเสียงผ่านไม่น้อยกว่าเสียงไม่ผ่าน</li>
-    <li>คำที่มีในคลังให้ผ่านไว้ก่อน จะตกเมื่อเกินครึ่งของคนที่ส่งโหวตกดไม่ผ่าน คำใหม่ที่โหวตผ่านครบ 3 ครั้งนับเหมือนคำในคลัง</li>
-    <li>คนยิ่งเยอะยิ่งมีเวลาโหวตนานขึ้น ถ้าส่งโหวตครบทุกคนก็ไปต่อเลย</li>
-    <li>ตอบผ่านได้ 10 คะแนน บวกโบนัสตามว่าคำนั้นเคยมีคนตอบไปแล้วกี่ % ของทุกครั้งที่เล่นข้อนั้น</li></ul>
+  <section class="card"><h3>วิธีเล่น</h3><ol class="how">
+    <li>คนถามเลือกคำถาม 1 ข้อ</li>
+    <li>ทุกคนส่งคำตอบคนละ 1 คำ ใน 30 วินาที</li>
+    <li>ทุกคนช่วยกันโหวตว่าคำไหนผ่าน</li>
+    <li>ยิ่งตอบไม่เหมือนใคร ยิ่งได้คะแนนเยอะ</li></ol>
+    <details class="in"><summary>ดูตารางคะแนนและกติกาโหวต</summary>
+    <p>ตอบผ่านได้ 10 คะแนน บวกโบนัสตามว่าคำนั้นมีคนตอบบ่อยแค่ไหน นับจากทุกเกมที่เคยเล่นข้อนั้น</p>
     <div class="tiers">${BONUS.map(([t, n], i) => `<div class="T${i + 1}"><span>${t}</span><span>${TIER[i + 1]}</span><span>+${n}</span></div>`).join('')}</div>
-    <ul><li>ถ้าไม่ซ้ำใครในห้อง ได้เพิ่มอีก 5</li><li>คำถามที่เพิ่งเริ่มเล่น ระบบนับให้ก่อนว่าคำในคลังเคยถูกตอบมาเท่า ๆ กัน % จะได้ไม่แกว่ง ยิ่งเล่นเยอะ % ยิ่งแม่น</li></ul></details>`;
+    <ul><li>ไม่ซ้ำใครในห้อง ได้เพิ่มอีก 5</li>
+    <li>โหวตคำของตัวเองไม่ได้ และไม่เห็นว่าใครตอบ</li>
+    <li>คำใหม่ที่เสียงเสมอกันให้ผ่าน</li>
+    <li>คำที่มีในคลังผ่านไว้ก่อน จะตกเมื่อเกินครึ่งของคนโหวตกดไม่ผ่าน</li>
+    <li>เล่นได้ห้องละไม่เกิน 50 คน</li></ul></details></section>
+  ${PAGE}`;
   const maxR = () => hostAsks ? 30 : 10;
   const setMode = () => { // แต่ละโหมดใช้จำนวนรอบไม่เท่ากัน เพราะ 1 รอบยาวไม่เท่ากัน
     rounds = perMode[hostAsks]; $('#n').value = rounds;
@@ -416,17 +440,27 @@ function leave(e) { // กดสองครั้งเพื่อยืนย
 }
 const link = () => `${location.origin}${location.pathname}?room=${S.code}`;
 
+// คุณพยูนพูดตามผลของเราในข้อนี้
+const cheer = r => !S.results.length ? ['bored', 'เงียบกันทั้งห้องเลย ข้อหน้าขอสักคำนะ']
+  : isMe(S.picker) ? ['happy', 'ถามได้ดี ดูสิเพื่อนตอบอะไรกันมาบ้าง']
+  : !r ? ['gloom', 'ข้อนี้คุณไม่ได้ตอบ ข้อหน้าส่งให้ทันนะ']
+  : !r.ok ? ['cry', 'คำนี้โหวตไม่ผ่าน ไม่เป็นไร ข้อหน้าเอาใหม่']
+  : r.tier >= 5 ? ['wow', 'โห คิดคำนี้ได้ยังไง แทบไม่มีใครตอบเลย']
+  : r.tier >= 3 ? ['happy', 'คำนี้ดี คนตอบไม่เยอะ']
+  : ['bored', 'ผ่านแล้ว แต่คำนี้คนตอบเยอะ ข้อหน้าลองคำที่แปลกกว่านี้'];
+
 const VIEW = {
   lobby: () => `<section class="card center"><p><b>เลขห้อง</b></p><div class="code">${S.code}</div><p class="small">เล่น ${S.rounds} รอบ ${S.host_asks ? 'เจ้าของห้องถามคนเดียว' : 'ผลัดกันถาม ทุกคนได้ถามครบนับเป็น 1 รอบ'}</p><button id="share">ชวนเพื่อน</button></section>
     ${isMe(S.host) ? '<button class="go" id="start"></button>' : `<p class="center on-sun"><b>รอ ${nm(S.host)} กดเริ่มเกม</b></p>`}
+    ${say('happy', isMe(S.host) ? 'ส่งเลขห้องให้เพื่อนเลย มากันครบแล้วค่อยกดเริ่มเกม' : 'ระหว่างรอ ซ้อมคิดคำแปลก ๆ ไว้ คำที่ไม่ซ้ำใครได้คะแนนเยอะ')}
     <section class="card"><h3 id="cnt"></h3><p class="small" id="many"></p><div class="crew" id="crew"></div></section>`,
-  picking: () => note() + (S.choices ? `<section class="card"><h2>ตาคุณตั้งคำถาม</h2>${clock}
+  picking: () => note() + (S.choices ? say('sly', 'เลือกข้อที่ตอบได้หลายแบบ เพื่อนจะได้งัดคำแปลก ๆ มาสู้กัน') + `<section class="card"><h2>ตาคุณตั้งคำถาม</h2>${clock}
       <label>พิมพ์หาคำถามในคลัง<input id="find" type="search" autocomplete="off" enterkeyhint="search" maxlength="60" placeholder="เช่น ของกิน ทะเล สีแดง"></label>
       <p class="small" id="fmsg" role="status"></p><div class="opts" id="opts"></div><button class="quiet" id="re">สุ่มคำถามชุดใหม่</button></section>`
-    : `<section class="card center"><svg viewBox="0 0 100 100" width="130" aria-hidden="true">${mascot(P(S.picker).seat - 1, 0, 0, 'hop')}</svg><h2>${nm(S.picker)} กำลังเลือกคำถาม</h2><p class="small">เตรียมนิ้วให้พร้อม มีเวลาตอบ 30 วินาที</p></section>`) + crewCard(),
-  answering: () => `<section class="card center"><span class="cat">${esc(S.cat)}</span><h2 class="q">${esc(S.question)}</h2><div style="width:100%">${clock}</div></section>` +
-    (isMe(S.picker) ? '<section class="card center"><h3>รอเพื่อนตอบอยู่</h3><p class="small">เดี๋ยวทุกคนช่วยกันโหวตว่าคำไหนผ่าน</p></section>'
-      : S.mine != null ? `<section class="card center"><p>คำตอบของคุณ</p><div class="say">${esc(S.mine)}</div><p class="small">ลุ้นว่าจะซ้ำกับใครไหม</p></section>`
+    : `<section class="card center"><svg viewBox="0 0 100 100" width="130" aria-hidden="true">${mascot(P(S.picker).seat - 1, 0, 0, 'hop')}</svg><h2>${nm(S.picker)} กำลังเลือกคำถาม</h2></section>` + say('left', 'เตรียมนิ้วให้พร้อม คำถามมาแล้วมีเวลาตอบ 30 วินาที')) + crewCard(),
+  answering: () => `<section class="card center"><span class="cat">${esc(S.cat)}</span><h2 class="q">${esc(S.question)}</h2><div style="width:100%">${isMe(S.picker) || S.mine != null ? clock : clock.replace('"clock"', '"clock face"').replace('>', `>${payoon('plain')}`)}</div></section>` +
+    (isMe(S.picker) ? say('right', 'เพื่อนกำลังคิดคำตอบอยู่ เดี๋ยวเราไปช่วยกันโหวตว่าคำไหนผ่าน')
+      : S.mine != null ? `<section class="card center"><p>คำตอบของคุณ</p><div class="say">${esc(S.mine)}</div></section>` + say('calm', 'ส่งแล้ว ทีนี้ก็ลุ้นว่าจะซ้ำกับใครไหม')
         : `<form class="card" id="af"><label>ตอบได้คำเดียว<input id="ans" maxlength="40" autocomplete="off" autocapitalize="off" enterkeyhint="send" placeholder="คิดให้ไม่เหมือนใคร"></label><button class="go">ส่งคำตอบ</button></form>`) + crewCard(),
   judging: () => {
     const head = `<p class="small">ช่วยกันโหวตคำตอบของข้อ</p><h2>${esc(S.question)}</h2>${clock}`, own = S.answers.find(a => a.mine), rest = S.answers.filter(a => !a.mine);
@@ -435,7 +469,7 @@ const VIEW = {
       <div class="names">${S.answers.map(a => `<span class="${a.mine ? 'me' : ''}">${a.texts.map(esc).join(' = ')}</span>`).join('')}</div></section>` + crewCard();
     const fresh = rest.filter(a => !a.auto), pool = rest.filter(a => a.auto);
     const row = a => `<div class="v" data-k="${esc(a.key)}"><b>${a.texts.map(esc).join(' = ')}${a.n > 1 ? `<small>ตอบเหมือนกัน ${+a.n} คน</small>` : ''}</b>${a.auto ? '' : '<button class="y">ผ่าน</button>'}<button class="n">ไม่ผ่าน</button></div>`;
-    return `<section class="card">${head}${mineP}
+    return say('right', 'คำไหนไม่ตรงคำถาม กดไม่ผ่าน ถ้าไม่แน่ใจ ข้ามไปได้') + `<section class="card">${head}${mineP}
       ${fresh.length ? `<p><b>คำใหม่ ${fresh.length} คำ</b> ผ่านหรือไม่ผ่าน</p><div class="judge">${fresh.map(row).join('')}</div>` : ''}
       ${pool.length ? `<details class="in" ${pool.length <= 6 ? 'open' : ''}><summary>มีในคลัง ${pool.length} คำ ให้ผ่านไว้ก่อน กดเฉพาะคำที่ผิด</summary><div class="judge">${pool.map(row).join('')}</div></details>` : ''}
       <button class="go" id="done"></button></section>` + crewCard();
@@ -455,6 +489,7 @@ const VIEW = {
     return `<section class="card"><p class="small">เฉลยรอบ ${S.round}${S.turns > 1 ? ` ข้อ ${S.turn}` : ''}</p><h2>${esc(S.question)}</h2>${list}
     ${none.length && all.length ? `<p class="small">ไม่ได้ตอบ${many ? ` ${none.length} คน` : `: ${none.map(p => esc(p.name)).join(', ')}`}</p>` : ''}
     ${smp ? `<p class="small">ตอบผ่านได้ 10 บวกโบนัส ข้อนี้มีคำตอบที่ผ่านแล้วรวม ${+smp} ครั้งจากทุกเกม</p>` : ''}</section>
+    ${say(...cheer(my[0]), many ? 1.8 : all.length * .55)}
     ${can ? `<button class="go" id="next"></button>` : ''}<p class="center on-sun small" id="auto"></p>
     <section class="card"><h3>คะแนนตอนนี้</h3>${rankBox(ranking())}</section>`;
   },
@@ -464,7 +499,8 @@ const VIEW = {
       <div class="pod">${order.map((p, i) => p ? `<div class="p${[2, 1, 3][i]}">${avatar(p)}<span>${esc(p.name)}</span><i>${p.score}</i></div>` : '<div></div>').join('')}</div>
       ${rankBox(a)}</section>
       ${S.best ? `<section class="card center T${+S.best.tier}"><p><b>คำเด็ดประจำเกม</b></p><h2 class="q">“${esc(S.best.label)}”</h2><p>${esc(S.best.name)} ได้ +${+S.best.points} จากข้อ “${esc(S.best.question)}”</p></section>` : ''}
-      ${isMe(S.host) ? '<button class="go" id="start">เล่นอีกเกม</button>' : `<p class="center on-sun"><b>รอ ${nm(S.host)} กดเล่นอีกเกม</b></p>`}`;
+      ${win.some(p => isMe(p.id)) ? say('happy', 'ยินดีด้วย เกมนี้คุณได้ที่ 1') : say('happy', 'สนุกมาก ขอบคุณที่มาเล่นกัน อีกสักเกมไหม')}
+      ${isMe(S.host) ? '<button class="go" id="start">เล่นอีกเกม</button>' : `<p class="center on-sun"><b>รอ ${nm(S.host)} กดเล่นอีกเกม</b></p>`}${PAGE}`;
   }
 };
 const crewCard = () => '<section class="card"><div class="crew" id="crew"></div></section>';
@@ -562,6 +598,7 @@ function frame() {
   const left = Math.max(0, endAt - Date.now()), s = Math.ceil(left / 1000), c = $('#clock');
   if (c) {
     $('i', c).style.transform = `scaleX(${left / span})`; $('b', c).textContent = s; c.classList.toggle('hot', left < 6000);
+    const f = $('.py', c); if (f) f.style = faceAt(left < 6000 ? 'wince' : left < 13000 ? 'sweat' : 'plain');
     if (S.phase === 'answering' && s <= 5 && s > 0 && s !== lastTick) { lastTick = s; beep(980, .06, 0, 'square') }
   }
   music(S.phase === 'lobby' ? 'cute' : S.phase === 'answering' && left ? 'tense' : null, left / 1000);
