@@ -101,6 +101,13 @@ mark{background:var(--sun);color:inherit;border-radius:4px}
 .v.yes{background:#d9f8e2}.v.no{background:#ffe0e6}
 .v.yes .y{background:var(--leaf)}.v.no .n{background:var(--pink);color:#fff}
 details.in{border-top:2px dashed var(--ink);padding-top:6px}details.in .judge,details.in .res,details.in .rank{padding:4px 0 10px}
+/* ชาเลนจ์ประจำวัน */
+.dy{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;text-align:left;width:100%;background:var(--sky);padding:12px 16px;border-radius:22px;position:relative;z-index:1}
+.dy b{font-size:20px}.dy small{font:500 15px/1.4 Anuphan,Tahoma,sans-serif;grid-column:1}.dy span{grid-row:1/3;grid-column:2;background:var(--paper);border:3px solid var(--ink);border-radius:99px;padding:4px 14px}
+.steps{display:flex;gap:8px;justify-content:center}.steps i{width:34px;height:12px;border:2px solid var(--ink);border-radius:99px;background:#fff}.steps .ok{background:var(--leaf)}.steps .now{background:var(--sun)}
+.sum{display:grid;gap:8px}.sum>div{border:3px solid var(--ink);border-radius:14px;background:#fff;padding:8px 12px}.sum b{font:600 18px/1.35 Mitr;overflow-wrap:anywhere}
+.qa{display:grid;gap:10px;border-top:2px dashed var(--ink);padding-top:14px}
+.total{font:700 52px/1 Mitr}
 /* เฉลย */
 .res{display:grid;gap:10px}
 .r{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:9px 10px;animation:in .4s both cubic-bezier(.2,1.5,.5,1)}
@@ -331,10 +338,11 @@ document.addEventListener('visibilitychange', () => { frame(); if (!document.hid
 const perMode = { false: 2, true: 5 }; // จำนวนรอบเริ่มต้นของแต่ละโหมด
 let mode = 'create', rounds = 2, hostAsks = store.get('hostAsks') === '1';
 function home(msg) {
-  token = null; S = null; shown = ''; draft = ''; ballot = new Map(); epoch++; clearTimeout(timer); store.set('token', null);
+  D = null; token = null; S = null; shown = ''; draft = ''; ballot = new Map(); epoch++; clearTimeout(timer); store.set('token', null);
   const code = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '').slice(0, 4);
   if (code) mode = 'join';
   app.innerHTML = `<div class="bar"><span class="grow"></span>${muteBtn()}</div><section class="hero"><h1>เกมส่งชื่อคำ</h1><p>ตอบให้ถูก แต่อย่าให้เหมือนใคร</p>${HERO}</section>
+  <button type="button" class="dy" id="daily"><b>ชาเลนจ์ประจำวัน</b><small>เล่นคนเดียวได้ วันละ 3 ข้อ เฉลย 7 โมงเช้า</small><span>เล่น</span></button>
   <form class="card" id="f">
     <div class="who">${figure(store.get('name') || '?', myCol, 'wave', '', '')}<label>ชื่อผู้เล่น<input id="name" maxlength="16" autocomplete="nickname" placeholder="ชื่อเล่นของคุณ" value="${esc(store.get('name'))}"></label></div>
     <div class="seg"><button type="button" data-m="create">สร้างห้อง</button><button type="button" data-m="join">เข้าห้องเพื่อน</button></div>
@@ -359,7 +367,8 @@ function home(msg) {
     <li>โหวตคำของตัวเองไม่ได้ และไม่เห็นว่าใครตอบ</li>
     <li>คำใหม่ที่เสียงเสมอกันให้ผ่าน</li>
     <li>คำที่มีในคลังผ่านไว้ก่อน จะตกเมื่อเกินครึ่งของคนโหวตกดไม่ผ่าน</li>
-    <li>เล่นได้ห้องละไม่เกิน 50 คน</li></ul></details></section>
+    <li>เล่นได้ห้องละไม่เกิน 50 คน</li>
+    <li>ชาเลนจ์ประจำวันคิดคะแนนแบบเดียวกัน แต่ถ้าไม่ซ้ำใครเลยในวันนั้นได้เพิ่ม 20 ส่วนคำที่ยังไม่มีในคลังได้ 10 คะแนน ไม่มีโบนัส</li></ul></details></section>
   ${PAGE}`;
   const maxR = () => hostAsks ? 30 : 10;
   const setMode = () => { // แต่ละโหมดใช้จำนวนรอบไม่เท่ากัน เพราะ 1 รอบยาวไม่เท่ากัน
@@ -377,6 +386,7 @@ function home(msg) {
     $('#cr').hidden = mode !== 'create'; $('#jo').hidden = mode !== 'join';
     $('#go').textContent = mode === 'create' ? 'สร้างห้องเลย' : 'เข้าห้อง';
   };
+  $('#daily').onclick = () => { store.set('name', $('#name').value.trim() || store.get('name')); beep(520); daily() };
   $('#name').oninput = e => $('.who .av').dataset.l = letter(e.target.value.trim() || '?');
   app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; upd() });
   app.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { hostAsks = b.dataset.h === '1'; store.set('hostAsks', hostAsks ? '1' : null); setMode() });
@@ -396,6 +406,72 @@ function home(msg) {
   };
   setMode(); bindMute();
   if (msg) toast(msg);
+}
+
+// ---------- ชาเลนจ์ประจำวัน ----------
+let D = null, dEnd = 0, dBusy = false, dTry = 0;
+const device = () => {
+  let d = store.get('device');
+  if (!/^[0-9a-f-]{36}$/.test(d || '')) { const h = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); d = h.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5'); store.set('device', d) }
+  return d;
+};
+const dDate = d => new Date(d + 'T00:00:00Z').toLocaleDateString('th-TH', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const dLeft = () => { const m = Math.max(0, Math.ceil((dEnd - Date.now()) / 60000)); return m >= 60 ? `${m / 60 | 0} ชั่วโมง${m % 60 ? ` ${m % 60} นาที` : ''}` : `${m} นาที` };
+async function daily(fn = 'wg_daily', body = {}) {
+  if (dBusy) return;
+  dBusy = true; dTry = Date.now(); if (fn !== 'wg_daily') document.body.classList.add('busy');
+  if (!D) { D = { loading: true }; app.innerHTML = '<p class="center on-sun"><b>กำลังเปิดชาเลนจ์วันนี้</b></p>'; scrollTo(0, 0) }
+  const at = D, old = D.day;
+  let next = null;
+  try { next = await rpc(fn, { p_device: device(), ...body }) }
+  catch (e) { toast(e.message); if (D === at && fn !== 'wg_daily' && /ปิดรับ/.test(e.message)) dEnd = 0 }
+  dBusy = false; document.body.classList.remove('busy');
+  if (D !== at) return; // กดกลับหน้าแรกไปแล้ว
+  if (!next) { if (at.loading) home(); return }
+  if (next.day !== old) draft = '';
+  D = next; dEnd = Date.now() + D.left_ms; paintDaily(fn !== 'wg_daily');
+}
+function paintDaily(sent) {
+  const i = D.qs.findIndex(q => q.mine == null), q = D.qs[i], did = D.qs.filter(q => q.mine != null).length;
+  const top = `<div class="bar"><span class="pill">ชาเลนจ์ ${dDate(D.day)}</span><span class="grow"></span>${muteBtn()}<button id="back">กลับ</button></div>`;
+  const steps = `<div class="steps" role="img" aria-label="ตอบแล้ว ${did} จาก ${D.qs.length} ข้อ">${D.qs.map((x, k) => `<i class="${x.mine != null ? 'ok' : k === i ? 'now' : ''}"></i>`).join('')}</div>`;
+  const streak = D.streak > 1 ? ` คุณเล่นติดกันมา ${D.streak} วันแล้ว` : '';
+  // มีเฉลยที่ยังไม่ได้ดู เปิดเฉลยก่อน แล้วค่อยไปข้อของวันนี้
+  const news = D.prev && store.get('seen') !== D.prev.day;
+  const ask = news ? `${fans(D.prev.qs.some(alone) ? 'win' : 'cheer')}${dailyResult(D.prev)}<button class="go" id="new">${q ? 'เล่นข้อของวันนี้' : 'ดูคำตอบของวันนี้'}</button>` : q ? `<section class="card center">${steps}<span class="cat">${esc(q.cat)}</span><h2 class="q">${esc(q.question)}</h2><p class="small">ข้อ ${i + 1} จาก ${D.qs.length} เหลือเวลาอีก <span id="dl"></span></p></section>
+    <form class="card" id="df"><label>ตอบได้คำเดียว แก้ทีหลังไม่ได้<input id="ans" maxlength="40" autocomplete="off" autocapitalize="off" enterkeyhint="send" placeholder="คิดให้ไม่เหมือนใคร"></label><button class="go">ส่งคำตอบ</button></form>
+    ${did ? '' : say('happy', 'ไม่ต้องรีบ คิดได้ทั้งวัน เลือกคำที่คนอื่นน่าจะนึกไม่ถึง')}`
+    : `${fans('cheer')}<section class="card"><h2 class="center">ตอบครบแล้ว</h2>${steps}
+      <div class="sum">${D.qs.map(q => `<div><span class="small">${esc(q.question)}</span><br><b>${esc(q.mine)}</b></div>`).join('')}</div>
+      <p class="small center">วันนี้มีคนมาเล่นแล้ว ${+D.players} คน</p></section>
+      ${say('calm', `เฉลย 7 โมงเช้า รออีก <span id="dl"></span> กลับมาดูกันว่าซ้ำกับใครไหม${streak}`)}`;
+  app.innerHTML = top + ask + (D.prev && !news && !q ? dailyResult(D.prev) : '');
+  if (news) $('#new').onclick = () => { store.set('seen', D.prev.day); paintDaily(); scrollTo(0, 0) };
+  $('#back').onclick = () => home(); bindMute();
+  const f = $('#df');
+  if (f) {
+    const a = $('#ans'); a.value = draft; a.oninput = () => draft = a.value; if (sent) a.focus({ preventScroll: true });
+    f.onsubmit = e => { e.preventDefault(); if (!draft.trim()) return toast('พิมพ์คำตอบก่อนนะ'); daily('wg_daily_answer', { p_day: D.day, p_n: q.n, p_text: draft }) };
+  }
+  const sh = $('#dshare');
+  if (sh) sh.onclick = async () => {
+    const p = D.prev, u = `${location.origin}${location.pathname}?daily=1`, text = `ชาเลนจ์เกมส่งชื่อคำ ${dDate(p.day)} เราได้ ${p.points} คะแนน ตอบไม่ซ้ำใคร ${p.qs.filter(alone).length} จาก ${p.qs.length} ข้อ มาเล่นกัน`;
+    try { if (navigator.share) return await navigator.share({ title: 'เกมส่งชื่อคำ', text, url: u }); await navigator.clipboard.writeText(`${text} ${u}`); toast('คัดลอกแล้ว ส่งให้เพื่อนได้เลย') } catch (e) { if (e.name !== 'AbortError') toast('แชร์ไม่สำเร็จ ลองใหม่อีกครั้ง') }
+  };
+  if (sent) { draft = ''; const a = $('#ans'); if (a) a.value = ''; beep(660); beep(880, .2, .12); scrollTo(0, 0) }
+  frame();
+}
+const alone = q => q.mine && !q.mine.same && q.total > 1;
+function dailyResult(p) {
+  const n = p.qs.filter(alone).length;
+  const word = q => !q.mine ? '<p class="small">ข้อนี้คุณไม่ได้ตอบ</p>' : `<div class="r" style="grid-template-columns:1fr auto;animation:none"><div><b>${esc(q.mine.text)}</b>
+      <span>${q.mine.same ? `มีคนตอบเหมือนคุณ <strong style="white-space:nowrap">${+q.mine.same} คน</strong>` : q.total > 1 ? '<strong>ไม่ซ้ำใครเลย</strong>' : 'มีคุณตอบคนเดียว'}</span>
+      <span class="small" style="display:block">คนตอบข้อนี้ ${+q.total} คน${q.mine.bonus ? ` โบนัสไม่ซ้ำใคร +${+q.mine.bonus}` : ''}${q.mine.tier ? '' : ' คำนี้ยังไม่มีในคลัง เลยยังไม่ได้โบนัส'}</span></div>
+      <div class="pt T${+q.mine.tier}">${q.mine.tier ? TIER[q.mine.tier] : 'คำใหม่'}<strong>+${+q.mine.points}</strong></div></div>`;
+  return `<section class="card"><h2 class="center">เฉลย ${dDate(p.day)}</h2><div class="center"><p>คะแนนรวม</p><p class="total">${+p.points}</p><p class="small">${p.players > 1 ? `อันดับ ${+p.rank} จาก ${+p.players} คน` : 'วันนั้นมีคุณเล่นคนเดียว'}</p></div>
+    ${p.qs.map(q => `<div class="qa"><h3>${esc(q.question)}</h3>${word(q)}</div>`).join('')}
+    <button id="dshare">อวดเพื่อน</button></section>
+    ${say(n ? 'wow' : 'happy', n === p.qs.length ? 'สุดยอด ไม่ซ้ำใครเลยสักข้อ' : n ? `ไม่ซ้ำใคร ${n} ข้อ เก่งมาก` : 'รอบใหม่ลองคำที่แปลกกว่าเดิมดูนะ')}`;
 }
 
 // ---------- ส่วนประกอบที่ใช้ซ้ำ ----------
@@ -626,6 +702,10 @@ function drawFind() {
 // ---------- นาฬิกา ----------
 let auto = '', colT = 0;
 function frame() {
+  if (D && !D.loading) { // ถึง 7 โมงเช้าแล้วเปิดผลกับข้อใหม่ให้เอง
+    const e = $('#dl'), t = dLeft(); if (e && e.textContent !== t) e.textContent = t;
+    if (Date.now() > dEnd && Date.now() - dTry > 5000 && !document.hidden) daily();
+  }
   if (!S) return music(token ? null : 'cute');
   const left = Math.max(0, endAt - Date.now()), s = Math.ceil(left / 1000), c = $('#clock');
   if (c) {
@@ -644,7 +724,7 @@ function frame() {
 }
 setInterval(frame, 200);
 
-token ? (app.innerHTML = '<p class="center on-sun"><b>กำลังกลับเข้าห้อง</b></p>', sync()) : home();
+token ? (app.innerHTML = '<p class="center on-sun"><b>กำลังกลับเข้าห้อง</b></p>', sync()) : (home(), new URLSearchParams(location.search).has('daily') && daily());
 }
 </script>
 </body>
