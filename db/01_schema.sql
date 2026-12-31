@@ -596,7 +596,7 @@ begin
 end $$;
 
 -- ---------- ชาเลนจ์ประจำวัน (เล่นคนเดียวได้) ----------
--- วันละ 3 ข้อ เปิด 07:00 เวลาไทย ตอบได้ 24 ชั่วโมง แล้วเฉลยพร้อมเปิดข้อใหม่
+-- วันละ 3 ข้อ เปิด 07:00 เวลาไทย วันแรกตอบ วันที่สองช่วยกันตรวจคำใหม่ วันที่สามประกาศคะแนน
 create table wordgame.daily_days (
   day date primary key,
   settled boolean not null default false -- คิดคะแนนแล้วหรือยัง
@@ -615,6 +615,7 @@ create table wordgame.daily_entries (
   body text not null,
   at timestamptz not null default now(),
   same int, tier int, pct numeric, bonus int, points int, -- ใส่ตอนเฉลย same = คนอื่นที่ตอบคำเดียวกัน
+  ok boolean, -- ผ่านไหม ว่าง = ยังตัดสินไม่ได้
   primary key (day, n, device),
   foreign key (day, n) references wordgame.daily(day, n) on delete cascade
 );
@@ -622,6 +623,20 @@ create index on wordgame.daily_entries(device, day desc);
 alter table wordgame.daily_days enable row level security;
 alter table wordgame.daily enable row level security;
 alter table wordgame.daily_entries enable row level security;
+
+-- ผลตรวจคำใหม่ เครื่องละครั้งต่อวัน ok ว่าง = ไม่แน่ใจ, flag = แจ้งว่าไม่เหมาะสม
+create table wordgame.daily_votes (
+  day date not null,
+  n int not null,
+  norm text not null,
+  device uuid not null,
+  ok boolean,
+  flag boolean not null default false,
+  primary key (day, n, norm, device),
+  foreign key (day, n) references wordgame.daily(day, n) on delete cascade
+);
+create index on wordgame.daily_votes(day, device);
+alter table wordgame.daily_votes enable row level security;
 
 create function wordgame.today() returns date language sql stable set search_path = '' as $$
   select ((now() at time zone 'Asia/Bangkok') - interval '7 hours')::date
@@ -638,25 +653,66 @@ language sql stable set search_path = '' as $$
   where y.day = d and y.n = k
 $$;
 
--- คิดคะแนนของวันที่ปิดแล้ว: คำในคลังได้ 10 + โบนัสตาม % เหมือนในห้อง + ไม่ซ้ำใครในวันนั้นอีก 20
--- คำที่ยังไม่มีในคลังได้ 10 เฉย ๆ เพราะยังไม่มีใครตรวจ
+-- คำที่ไม่เอาไปให้คนอื่นเห็น: เบอร์โทร ลิงก์ อีเมล ไอดี และคำหยาบ
+create function wordgame.unsafe(t text) returns boolean language sql immutable set search_path = '' as $$
+  select t ~* '@|https?:|www\.|\.(com|net|co|th|me|gg|io)\y|ไอดี|\yline\y|ไลน์'
+    or length(regexp_replace(t, '[^0-9๐-๙]', '', 'g')) >= 5
+    or wordgame.norm(t) ~ 'ควย|เย็ด|หี(?!บ)|แตด|เงี่ยน|จิ๋ม|กระเจี๊ยว|มึง|สัส|อีดอก|ดอกทอง|พ่อง|ไอ้เหี้ย|อีเหี้ย|ระยำ|ชิบหาย|ฉิบหาย|fuck|shit|porn|pussy|bitch|cunt|nigg|asshole'
+$$;
+
+-- รวมคำเดียวกันของข้อนั้นเป็นกลุ่ม พร้อมผลตรวจ คนละเสียงต่อกลุ่ม
+create function wordgame.daily_groups(d date, k int)
+returns table(key text, aid bigint, trusted boolean, label text, norms text[], devices uuid[], yes int, no int, hidden boolean)
+language sql stable set search_path = '' as $$
+  with w as materialized (
+    select x.key, x.aid, e.device, e.body, e.at, wordgame.norm(e.body) norm
+    from wordgame.daily_words(d, k) x join wordgame.daily_entries e on e.day = d and e.n = k and e.device = x.device),
+  g as (select w.key, max(w.aid) aid, (array_agg(w.body order by w.at, w.device))[1] label, array_agg(distinct w.norm) norms, array_agg(w.device) devices from w group by w.key),
+  v as (select z.key, count(*) filter (where z.ok) yes, count(*) filter (where not z.ok) no, bool_or(z.flag) flag
+    from (select m.key, t.device, bool_and(t.ok) ok, bool_or(t.flag) flag
+      from (select distinct w.key, w.norm from w) m join wordgame.daily_votes t on t.day = d and t.n = k and t.norm = m.norm
+      group by m.key, t.device) z group by z.key)
+  select g.key, case when g.key ~ '^[0-9]+$' then g.key::bigint end, g.aid is not null, g.label, g.norms, g.devices,
+    coalesce(v.yes, 0)::int, coalesce(v.no, 0)::int, coalesce(v.flag, false) or wordgame.unsafe(g.label)
+  from g left join v on v.key = g.key
+$$;
+
+-- วันแรกตอบ วันที่สองช่วยตรวจ วันที่สามคิดคะแนน
+-- คำที่ผ่าน (อยู่ในคลัง หรือมีคนให้ผ่าน 2 คนขึ้นไปและมากกว่าคนไม่ให้ผ่าน) ได้ 10 + โบนัสตาม % เหมือนในห้อง + ไม่ซ้ำใครในวันนั้นอีก 20
+-- คำที่คนไม่ให้ผ่าน 2 คนขึ้นไปและมากกว่าคนให้ผ่าน ได้ 0 คำที่ยังตัดสินไม่ได้ ได้ 10
 create function wordgame.settle_daily() returns void language plpgsql set search_path = '' as $$
-declare d date; y wordgame.daily; total int; pool int;
+declare d date; y wordgame.daily; g record; a bigint; ids bigint[]; total int; pool int; cnt int; pc numeric; t int; bn int;
 begin
-  for d in update wordgame.daily_days set settled = true where day < wordgame.today() and not settled returning day loop
+  for d in update wordgame.daily_days set settled = true where day < wordgame.today() - 1 and not settled returning day loop
     for y in select * from wordgame.daily where day = d loop
-      update wordgame.answers a set times = a.times + c.k
-        from (select w.aid, count(*) k from wordgame.daily_words(d, y.n) w where w.aid is not null group by 1) c where a.id = c.aid;
+      ids := '{}';
+      select count(*) into cnt from wordgame.daily_entries where day = d and n = y.n;
+      for g in select * from wordgame.daily_groups(d, y.n) loop
+        a := null;
+        if g.trusted or (g.yes >= 2 and g.yes > g.no and not g.hidden) then
+          a := g.aid;
+          if a is null then
+            insert into wordgame.answers(question_id, label) values (y.question_id, g.label) returning id into a;
+            insert into wordgame.aliases select y.question_id, u, a from unnest(g.norms) u on conflict do nothing;
+          end if;
+          update wordgame.answers set times = times + cardinality(g.devices), approvals = approvals + case when g.trusted then 0 else 1 end where id = a;
+          ids := ids || a;
+        end if;
+        update wordgame.daily_entries set same = cardinality(g.devices) - 1, tier = 0, bonus = 0,
+            ok = case when a is not null then true when g.no >= 2 and g.no > g.yes then false end,
+            points = case when a is null and g.no >= 2 and g.no > g.yes then 0 else 10 end
+          where day = d and n = y.n and device = any(g.devices);
+      end loop;
+      -- คิด % หลังนับคำของวันนั้นครบทุกคำแล้ว
       select coalesce(sum(times),0), count(*) filter (where seeded) into total, pool from wordgame.answers where question_id = y.question_id;
-      with w as materialized (select * from wordgame.daily_words(d, y.n)),
-      g as (select w.key, max(w.aid) aid, count(*)::int k from w group by w.key),
-      p as (select g.*, round(100.0 * (a.times + case when a.seeded then least(1, 16.0 / pool) else 0 end) / nullif(total + least(pool, 16), 0), 1) pc
-        from g left join wordgame.answers a on a.id = g.aid),
-      t as (select p.*, case when p.aid is null then 0 when pc >= 40 then 1 when pc >= 20 then 2 when pc >= 10 then 3 when pc >= 5 then 4 when pc >= 2 then 5 else 6 end tr,
-        case when p.aid is not null and p.k = 1 and (select count(*) from w) > 1 then 20 else 0 end bn from p)
-      update wordgame.daily_entries e set same = t.k - 1, tier = t.tr, pct = t.pc, bonus = t.bn,
-          points = 10 + (array[0,0,5,10,20,35,50])[t.tr + 1] + t.bn
-        from w join t on t.key = w.key where e.day = d and e.n = y.n and e.device = w.device;
+      for g in select w.*, x.times, x.seeded from wordgame.daily_groups(d, y.n) w
+          join unnest(ids) i on i = w.aid join wordgame.answers x on x.id = i loop
+        pc := round(100.0 * (g.times + case when g.seeded then least(1, 16.0 / pool) else 0 end) / (total + least(pool, 16)), 1);
+        t := case when pc >= 40 then 1 when pc >= 20 then 2 when pc >= 10 then 3 when pc >= 5 then 4 when pc >= 2 then 5 else 6 end;
+        bn := case when cardinality(g.devices) = 1 and cnt > 1 then 20 else 0 end;
+        update wordgame.daily_entries set tier = t, pct = pc, bonus = bn, points = 10 + (array[0,5,10,20,35,50])[t] + bn
+          where day = d and n = y.n and device = any(g.devices);
+      end loop;
     end loop;
   end loop;
 end $$;
@@ -674,7 +730,7 @@ begin
             and not exists(select 1 from wordgame.daily y where y.question_id = q.id and y.day > t - 60)
           order by q.category, random()) c order by random() limit 3) z;
   end if;
-  if exists(select 1 from wordgame.daily_days where day < t and not settled) then perform wordgame.settle_daily(); end if;
+  if exists(select 1 from wordgame.daily_days where day < t - 1 and not settled) then perform wordgame.settle_daily(); end if;
 
   o := jsonb_build_object('day', t,
     'left_ms', (extract(epoch from (((t + 1) + time '07:00') at time zone 'Asia/Bangkok') - now()) * 1000)::int,
@@ -686,8 +742,29 @@ begin
     'streak', (select count(*) from (select e.day, row_number() over (order by e.day desc) k, max(e.day) over () mx
         from (select distinct day from wordgame.daily_entries where device = p_device) e) z where z.mx >= t - 1 and z.day = z.mx - (z.k - 1)::int));
 
-  -- ผลที่ประกาศแล้วของวันล่าสุดที่เครื่องนี้ตอบ ภายใน 7 วัน
-  select max(day) into r from wordgame.daily_entries where device = p_device and day < t and day >= t - 7;
+  -- ชุดเมื่อวาน: บอกก่อนว่ามีคนตอบเหมือนเรากี่คน คะแนนออกพรุ่งนี้
+  if exists(select 1 from wordgame.daily_entries where device = p_device and day = t - 1) then
+    o := o || jsonb_build_object('wait', jsonb_build_object('day', t - 1, 'qs', (select jsonb_agg(jsonb_build_object('n', y.n, 'question', q.body,
+        'total', (select count(*) from wordgame.daily_entries e where e.day = t - 1 and e.n = y.n),
+        'mine', (select jsonb_build_object('text', e.body, 'same', cardinality(g.devices) - 1, 'new', not g.trusted)
+          from wordgame.daily_groups(t - 1, y.n) g join wordgame.daily_entries e on e.day = t - 1 and e.n = y.n and e.device = p_device
+          where p_device = any(g.devices))) order by y.n)
+      from wordgame.daily y join wordgame.questions q on q.id = y.question_id where y.day = t - 1)));
+  end if;
+
+  -- คำใหม่ของเมื่อวานที่สุ่มมาให้ช่วยตรวจ ข้อละไม่เกิน 5 คำ ไม่มีคำของตัวเอง คำที่ยังมีคนตรวจน้อยมาก่อน
+  if not exists(select 1 from wordgame.daily_votes where day = t - 1 and device = p_device) then
+    o := o || jsonb_build_object('check', coalesce((select jsonb_agg(jsonb_build_object('n', y.n, 'question', q.body, 'words', c.ws) order by y.n)
+      from wordgame.daily y join wordgame.questions q on q.id = y.question_id
+        cross join lateral (select jsonb_agg(jsonb_build_object('key', z.norms[1], 'text', z.label)) ws from (
+          select g.norms, g.label from wordgame.daily_groups(t - 1, y.n) g
+          where not g.trusted and not g.hidden and p_device <> all(g.devices)
+          order by g.yes + g.no, md5(p_device::text || g.key) limit 5) z) c
+      where y.day = t - 1 and c.ws is not null), '[]'));
+  end if;
+
+  -- ผลที่ประกาศแล้วของวันล่าสุดที่เครื่องนี้ตอบ
+  select max(day) into r from wordgame.daily_entries where device = p_device and day < t - 1 and day >= t - 8;
   if r is null then return o; end if;
   select sum(points) into pts from wordgame.daily_entries where day = r and device = p_device;
   return o || jsonb_build_object('prev', jsonb_build_object('day', r, 'points', pts,
@@ -695,9 +772,29 @@ begin
     'rank', (select 1 + count(*) from (select 1 from wordgame.daily_entries where day = r group by device having sum(points) > pts) z),
     'qs', (select jsonb_agg(jsonb_build_object('n', y.n, 'question', q.body,
         'total', (select count(*) from wordgame.daily_entries e where e.day = r and e.n = y.n),
-        'mine', (select jsonb_build_object('text', e.body, 'same', e.same, 'tier', e.tier, 'bonus', e.bonus, 'points', e.points)
+        'mine', (select jsonb_build_object('text', e.body, 'same', e.same, 'tier', e.tier, 'bonus', e.bonus, 'points', e.points, 'ok', e.ok)
           from wordgame.daily_entries e where e.day = r and e.n = y.n and e.device = p_device)) order by y.n)
       from wordgame.daily y join wordgame.questions q on q.id = y.question_id where y.day = r)));
+end $$;
+
+-- ผลตรวจทั้งชุด [{"n": 1, "key": "...", "ok": true/false/null, "flag": false}] ส่งได้ครั้งเดียวต่อวัน
+create function public.wg_daily_check(p_device uuid, p_day date, p_votes jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_device is null or jsonb_typeof(p_votes) is distinct from 'array' or jsonb_array_length(p_votes) > 15 then
+    raise exception 'WG:ข้อมูลการตรวจไม่ถูกต้อง'; end if;
+  if p_day is distinct from wordgame.today() - 1 then raise exception 'WG:ชุดนี้ปิดตรวจแล้ว'; end if;
+  perform pg_advisory_xact_lock(hashtext('wg_check' || p_device));
+  if not exists(select 1 from wordgame.daily_votes where day = p_day and device = p_device) then
+    insert into wordgame.daily_votes(day, n, norm, device, ok, flag)
+      select p_day, z.n, z.norm, p_device, z.ok, z.flag from (
+        select y.n, v->>'key' norm, case when jsonb_typeof(v->'ok') = 'boolean' and v->'flag' is distinct from 'true' then (v->>'ok')::boolean end ok,
+          coalesce(v->'flag' = 'true', false) flag, row_number() over (partition by y.n) k
+        from jsonb_array_elements(p_votes) v join wordgame.daily y on y.day = p_day and y.n::text = v->>'n'
+          join wordgame.daily_groups(p_day, y.n) g on v->>'key' = any(g.norms) and not g.trusted and p_device <> all(g.devices)) z
+      where z.k <= 5 on conflict do nothing;
+  end if;
+  return public.wg_daily(p_device);
 end $$;
 
 create function public.wg_daily_answer(p_device uuid, p_day date, p_n int, p_text text) returns jsonb

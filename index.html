@@ -98,6 +98,7 @@ mark{background:var(--sun);color:inherit;border-radius:4px}
 .v{border:3px solid var(--ink);border-radius:14px;background:#fff;padding:7px 8px 7px 12px;display:flex;gap:6px;align-items:center}
 .v b{flex:1;font:600 18px/1.3 Mitr;overflow-wrap:anywhere}.v b small{display:block;font:500 13px/1.3 Anuphan;color:var(--mute)}
 .v button{flex:none;min-height:44px;font-size:15px;padding:4px 9px;box-shadow:none;border-radius:12px}
+.v .fl{display:block;min-height:32px;padding:4px 0;border:0;background:none;font:500 13px/1.3 Anuphan;color:var(--mute);text-decoration:underline;text-align:left}.v.flag{background:#eee}
 .v.yes{background:#d9f8e2}.v.no{background:#ffe0e6}
 .v.yes .y{background:var(--leaf)}.v.no .n{background:var(--pink);color:#fff}
 details.in{border-top:2px dashed var(--ink);padding-top:6px}details.in .judge,details.in .res,details.in .rank{padding:4px 0 10px}
@@ -342,7 +343,7 @@ function home(msg) {
   const code = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '').slice(0, 4);
   if (code) mode = 'join';
   app.innerHTML = `<div class="bar"><span class="grow"></span>${muteBtn()}</div><section class="hero"><h1>เกมส่งชื่อคำ</h1><p>ตอบให้ถูก แต่อย่าให้เหมือนใคร</p>${HERO}</section>
-  <button type="button" class="dy" id="daily"><b>ชาเลนจ์ประจำวัน</b><small>เล่นคนเดียวได้ วันละ 3 ข้อ เฉลย 7 โมงเช้า</small><span>เล่น</span></button>
+  <button type="button" class="dy" id="daily"><b>ชาเลนจ์ประจำวัน</b><small>เล่นคนเดียวได้ วันละ 3 ข้อ ข้อใหม่มา 7 โมงเช้า</small><span>เล่น</span></button>
   <form class="card" id="f">
     <div class="who">${figure(store.get('name') || '?', myCol, 'wave', '', '')}<label>ชื่อผู้เล่น<input id="name" maxlength="16" autocomplete="nickname" placeholder="ชื่อเล่นของคุณ" value="${esc(store.get('name'))}"></label></div>
     <div class="seg"><button type="button" data-m="create">สร้างห้อง</button><button type="button" data-m="join">เข้าห้องเพื่อน</button></div>
@@ -368,7 +369,8 @@ function home(msg) {
     <li>คำใหม่ที่เสียงเสมอกันให้ผ่าน</li>
     <li>คำที่มีในคลังผ่านไว้ก่อน จะตกเมื่อเกินครึ่งของคนโหวตกดไม่ผ่าน</li>
     <li>เล่นได้ห้องละไม่เกิน 50 คน</li>
-    <li>ชาเลนจ์ประจำวันคิดคะแนนแบบเดียวกัน แต่ถ้าไม่ซ้ำใครเลยในวันนั้นได้เพิ่ม 20 ส่วนคำที่ยังไม่มีในคลังได้ 10 คะแนน ไม่มีโบนัส</li></ul></details></section>
+    <li>ชาเลนจ์ประจำวันคิดคะแนนแบบเดียวกัน แต่ถ้าไม่ซ้ำใครเลยในวันนั้นได้เพิ่ม 20</li>
+    <li>ชาเลนจ์ 1 ชุดใช้ 3 วัน วันแรกตอบ วันที่สองช่วยกันตรวจคำที่ยังไม่มีในคลัง วันที่สามประกาศคะแนน คำใหม่ต้องมีคนให้ผ่าน 2 คนขึ้นไปและมากกว่าคนไม่ให้ผ่านถึงได้โบนัส ถ้าไม่ผ่านได้ 0 ถ้าคนตรวจไม่พอได้ 10</li></ul></details></section>
   ${PAGE}`;
   const maxR = () => hostAsks ? 30 : 10;
   const setMode = () => { // แต่ละโหมดใช้จำนวนรอบไม่เท่ากัน เพราะ 1 รอบยาวไม่เท่ากัน
@@ -417,6 +419,7 @@ const device = () => {
 };
 const dDate = d => new Date(d + 'T00:00:00Z').toLocaleDateString('th-TH', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const dLeft = () => { const m = Math.max(0, Math.ceil((dEnd - Date.now()) / 60000)); return m >= 60 ? `${m / 60 | 0} ชั่วโมง${m % 60 ? ` ${m % 60} นาที` : ''}` : `${m} นาที` };
+let dVote = new Map(); // ผลตรวจที่กดไว้แต่ยังไม่ส่ง
 async function daily(fn = 'wg_daily', body = {}) {
   if (dBusy) return;
   dBusy = true; dTry = Date.now(); if (fn !== 'wg_daily') document.body.classList.add('busy');
@@ -428,7 +431,7 @@ async function daily(fn = 'wg_daily', body = {}) {
   dBusy = false; document.body.classList.remove('busy');
   if (D !== at) return; // กดกลับหน้าแรกไปแล้ว
   if (!next) { if (at.loading) home(); return }
-  if (next.day !== old) draft = '';
+  if (next.day !== old) { draft = ''; dVote = new Map() }
   D = next; dEnd = Date.now() + D.left_ms; paintDaily(fn !== 'wg_daily');
 }
 function paintDaily(sent) {
@@ -436,17 +439,19 @@ function paintDaily(sent) {
   const top = `<div class="bar"><span class="pill">ชาเลนจ์ ${dDate(D.day)}</span><span class="grow"></span>${muteBtn()}<button id="back">กลับ</button></div>`;
   const steps = `<div class="steps" role="img" aria-label="ตอบแล้ว ${did} จาก ${D.qs.length} ข้อ">${D.qs.map((x, k) => `<i class="${x.mine != null ? 'ok' : k === i ? 'now' : ''}"></i>`).join('')}</div>`;
   const streak = D.streak > 1 ? ` คุณเล่นติดกันมา ${D.streak} วันแล้ว` : '';
-  // มีเฉลยที่ยังไม่ได้ดู เปิดเฉลยก่อน แล้วค่อยไปข้อของวันนี้
-  const news = D.prev && store.get('seen') !== D.prev.day;
-  const ask = news ? `${fans(D.prev.qs.some(alone) ? 'win' : 'cheer')}${dailyResult(D.prev)}<button class="go" id="new">${q ? 'เล่นข้อของวันนี้' : 'ดูคำตอบของวันนี้'}</button>` : q ? `<section class="card center">${steps}<span class="cat">${esc(q.cat)}</span><h2 class="q">${esc(q.question)}</h2><p class="small">ข้อ ${i + 1} จาก ${D.qs.length} เหลือเวลาอีก <span id="dl"></span></p></section>
+  // มีเรื่องใหม่ของชุดเก่าที่ยังไม่ได้ดู เปิดก่อน แล้วค่อยไปข้อของวันนี้
+  const old = (D.prev ? dailyResult(D.prev) : '') + (D.wait ? dailyWait(D.wait) : ''), key = `${D.prev?.day} ${D.wait?.day}`;
+  const news = old && store.get('seen') !== key, check = !q && !news && D.check?.length;
+  const ask = news ? `${fans((D.prev || D.wait).qs.some(alone) ? 'win' : 'cheer')}${old}<button class="go" id="new">${q ? 'เล่นข้อของวันนี้' : D.check?.length ? 'ไปช่วยตรวจคำของเมื่อวาน' : 'ดูคำตอบของวันนี้'}</button>` : q ? `<section class="card center">${steps}<span class="cat">${esc(q.cat)}</span><h2 class="q">${esc(q.question)}</h2><p class="small">ข้อ ${i + 1} จาก ${D.qs.length} เหลือเวลาอีก <span id="dl"></span></p></section>
     <form class="card" id="df"><label>ตอบได้คำเดียว แก้ทีหลังไม่ได้<input id="ans" maxlength="40" autocomplete="off" autocapitalize="off" enterkeyhint="send" placeholder="คิดให้ไม่เหมือนใคร"></label><button class="go">ส่งคำตอบ</button></form>
-    ${did ? '' : say('happy', 'ไม่ต้องรีบ คิดได้ทั้งวัน เลือกคำที่คนอื่นน่าจะนึกไม่ถึง')}`
-    : `${fans('cheer')}<section class="card"><h2 class="center">ตอบครบแล้ว</h2>${steps}
+    ${did ? '' : say('happy', 'คำที่ยังไม่มีในคลัง พรุ่งนี้เพื่อนๆ จะช่วยตรวจโดยไม่เห็นว่าใครตอบ อย่าใส่ข้อมูลส่วนตัวนะ')}`
+    : check ? dailyCheck(D.check) : `${fans('cheer')}<section class="card"><h2 class="center">ตอบครบแล้ว</h2>${steps}
       <div class="sum">${D.qs.map(q => `<div><span class="small">${esc(q.question)}</span><br><b>${esc(q.mine)}</b></div>`).join('')}</div>
       <p class="small center">วันนี้มีคนมาเล่นแล้ว ${+D.players} คน</p></section>
-      ${say('calm', `เฉลย 7 โมงเช้า รออีก <span id="dl"></span> กลับมาดูกันว่าซ้ำกับใครไหม${streak}`)}`;
-  app.innerHTML = top + ask + (D.prev && !news && !q ? dailyResult(D.prev) : '');
-  if (news) $('#new').onclick = () => { store.set('seen', D.prev.day); paintDaily(); scrollTo(0, 0) };
+      ${say('calm', `อีก <span id="dl"></span> มาดูว่ามีคนตอบเหมือนคุณกี่คน แล้วมะรืนนี้ประกาศคะแนน${streak}`)}`;
+  app.innerHTML = top + ask + (!news && !q && !check ? old : '');
+  if (news) $('#new').onclick = () => { store.set('seen', key); paintDaily(); scrollTo(0, 0) };
+  if (check) bindCheck();
   $('#back').onclick = () => home(); bindMute();
   const f = $('#df');
   if (f) {
@@ -461,14 +466,38 @@ function paintDaily(sent) {
   if (sent) { draft = ''; const a = $('#ans'); if (a) a.value = ''; beep(660); beep(880, .2, .12); scrollTo(0, 0) }
   frame();
 }
-const alone = q => q.mine && !q.mine.same && q.total > 1;
+const same = q => q.mine.same ? `มีคนตอบเหมือนคุณ <strong style="white-space:nowrap">${+q.mine.same} คน</strong>` : q.total > 1 ? '<strong>ไม่ซ้ำใครเลย</strong>' : 'มีคุณตอบคนเดียว';
+// วันที่สอง: บอกก่อนว่าซ้ำกี่คน
+const dailyWait = w => `<section class="card"><h2 class="center">คำตอบเมื่อวานของคุณ</h2><div class="sum">${w.qs.filter(q => q.mine).map(q => `<div><span class="small">${esc(q.question)}</span><br><b>${esc(q.mine.text)}</b><br>${same(q)}
+  <span class="small" style="display:block">คนตอบข้อนี้ ${+q.total} คน${q.mine.new ? ' คำนี้ยังไม่มีในคลัง วันนี้เพื่อนๆ กำลังช่วยตรวจ' : ''}</span></div>`).join('')}</div><p class="small center">ประกาศคะแนนและอันดับพรุ่งนี้ 7 โมงเช้า</p></section>`;
+// วันที่สอง: ช่วยตรวจคำใหม่ของคนอื่น
+const dailyCheck = c => `${fans('vote')}<section class="card"><h2 class="center">ช่วยตรวจคำของเมื่อวาน</h2><p class="small center">คำพวกนี้ยังไม่มีในคลัง ให้ผ่านไหม ถ้าไม่แน่ใจเว้นไว้ได้ เจอคำหยาบหรือข้อมูลส่วนตัว กด “ไม่เหมาะสม”</p>
+  ${c.map(q => `<div class="qa"><h3>${esc(q.question)}</h3>${q.words.map(w => `<div class="v" data-k="${esc(q.n + ' ' + w.key)}"><b>${esc(w.text)}<button class="fl" aria-pressed="false">ไม่เหมาะสม</button></b><button class="y" aria-pressed="false">ผ่าน</button><button class="n" aria-pressed="false">ไม่ผ่าน</button></div>`).join('')}</div>`).join('')}
+  <button class="go" id="dcheck"></button></section>`;
+function bindCheck() {
+  const go = $('#dcheck'), all = app.querySelectorAll('.v'), was = { y: true, n: false, fl: 'flag' };
+  const draw = () => {
+    all.forEach(v => {
+      const x = dVote.get(v.dataset.k); v.className = 'v' + (x === true ? ' yes' : x === false ? ' no' : x ? ' flag' : '');
+      v.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', x === was[b.className]));
+      $('.fl', v).textContent = x === 'flag' ? 'แจ้งแล้ว ยกเลิก' : 'ไม่เหมาะสม';
+    });
+    go.textContent = !dVote.size ? 'ข้าม ไม่ตรวจวันนี้' : dVote.size < all.length ? `ส่งผลตรวจ (เว้นไว้ ${all.length - dVote.size} คำ)` : 'ส่งผลตรวจ';
+  };
+  all.forEach(v => v.querySelectorAll('button').forEach(b => b.onclick = () => { // กดซ้ำปุ่มเดิมคือยกเลิก
+    const k = v.dataset.k, x = was[b.className]; dVote.get(k) === x ? dVote.delete(k) : dVote.set(k, x); draw();
+  }));
+  go.onclick = () => daily('wg_daily_check', { p_day: new Date(Date.parse(D.day) - 864e5).toISOString().slice(0, 10), p_votes: [...all].map(v => { const k = v.dataset.k, i = k.indexOf(' '), x = dVote.get(k); return { n: +k.slice(0, i), key: k.slice(i + 1), ok: typeof x === 'boolean' ? x : null, flag: x === 'flag' } }) });
+  draw();
+}
+const alone = q => q.mine && q.mine.ok !== false && !q.mine.same && q.total > 1;
 function dailyResult(p) {
   const n = p.qs.filter(alone).length;
   const word = q => !q.mine ? '<p class="small">ข้อนี้คุณไม่ได้ตอบ</p>' : `<div class="r" style="grid-template-columns:1fr auto;animation:none"><div><b>${esc(q.mine.text)}</b>
-      <span>${q.mine.same ? `มีคนตอบเหมือนคุณ <strong style="white-space:nowrap">${+q.mine.same} คน</strong>` : q.total > 1 ? '<strong>ไม่ซ้ำใครเลย</strong>' : 'มีคุณตอบคนเดียว'}</span>
-      <span class="small" style="display:block">คนตอบข้อนี้ ${+q.total} คน${q.mine.bonus ? ` โบนัสไม่ซ้ำใคร +${+q.mine.bonus}` : ''}${q.mine.tier ? '' : ' คำนี้ยังไม่มีในคลัง เลยยังไม่ได้โบนัส'}</span></div>
-      <div class="pt T${+q.mine.tier}">${q.mine.tier ? TIER[q.mine.tier] : 'คำใหม่'}<strong>+${+q.mine.points}</strong></div></div>`;
-  return `<section class="card"><h2 class="center">เฉลย ${dDate(p.day)}</h2><div class="center"><p>คะแนนรวม</p><p class="total">${+p.points}</p><p class="small">${p.players > 1 ? `อันดับ ${+p.rank} จาก ${+p.players} คน` : 'วันนั้นมีคุณเล่นคนเดียว'}</p></div>
+      <span>${same(q)}</span>
+      <span class="small" style="display:block">คนตอบข้อนี้ ${+q.total} คน${q.mine.bonus ? ` โบนัสไม่ซ้ำใคร +${+q.mine.bonus}` : ''}${q.mine.ok === false ? ' เพื่อนๆ ตรวจแล้วไม่ให้ผ่าน' : q.mine.ok ? '' : ' คำใหม่ คนตรวจยังไม่พอ เลยไม่ได้โบนัส'}</span></div>
+      <div class="pt T${+q.mine.tier}">${q.mine.tier ? TIER[q.mine.tier] : q.mine.ok === false ? 'ไม่ผ่าน' : 'คำใหม่'}<strong>+${+q.mine.points}</strong></div></div>`;
+  return `<section class="card"><h2 class="center">ประกาศคะแนน ชุด ${dDate(p.day)}</h2><div class="center"><p>คะแนนรวม</p><p class="total">${+p.points}</p><p class="small">${p.players > 1 ? `อันดับ ${+p.rank} จาก ${+p.players} คน` : 'วันนั้นมีคุณเล่นคนเดียว'}</p></div>
     ${p.qs.map(q => `<div class="qa"><h3>${esc(q.question)}</h3>${word(q)}</div>`).join('')}
     <button id="dshare">อวดเพื่อน</button></section>
     ${say(n ? 'wow' : 'happy', n === p.qs.length ? 'สุดยอด ไม่ซ้ำใครเลยสักข้อ' : n ? `ไม่ซ้ำใคร ${n} ข้อ เก่งมาก` : 'รอบใหม่ลองคำที่แปลกกว่าเดิมดูนะ')}`;
@@ -702,7 +731,7 @@ function drawFind() {
 // ---------- นาฬิกา ----------
 let auto = '', colT = 0;
 function frame() {
-  if (D && !D.loading) { // ถึง 7 โมงเช้าแล้วเปิดผลกับข้อใหม่ให้เอง
+  if (D && !D.loading) { // ถึง 7 โมงเช้าแล้วเปิดชุดใหม่ให้เอง
     const e = $('#dl'), t = dLeft(); if (e && e.textContent !== t) e.textContent = t;
     if (Date.now() > dEnd && Date.now() - dTry > 5000 && !document.hidden) daily();
   }
