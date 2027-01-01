@@ -1,0 +1,41 @@
+plugins { id 'com.android.application' }
+
+// กุญแจเซ็นอยู่นอก repo: ตั้ง WORDGAME_KEYSTORE_PROPERTIES ให้ชี้ไปที่ไฟล์ keystore.properties
+def keyFile = System.getenv('WORDGAME_KEYSTORE_PROPERTIES')
+def keys = new Properties()
+if (keyFile) file(keyFile).withInputStream { keys.load(it) }
+
+android {
+    namespace 'com.littlepayoon.wordgame'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.littlepayoon.wordgame' // เปลี่ยนไม่ได้หลังอัปโหลดครั้งแรก
+        minSdk 26
+        targetSdk 36
+        versionCode 1 // เพิ่มทีละ 1 ทุกครั้งที่อัปโหลด
+        versionName '1.0'
+        buildConfigField 'String', 'START_URL', '"https://littlepayoon.github.io/word-game/"'
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        if (keyFile) release {
+            storeFile file(keyFile).toPath().resolveSibling(keys.storeFile).toFile()
+            storePassword keys.storePassword
+            keyAlias keys.keyAlias
+            keyPassword keys.keyPassword
+        }
+    }
+    buildTypes {
+        debug {
+            // ทดสอบกับหน้าเว็บในเครื่อง: python3 -m http.server 8080 ที่รากของ repo
+            buildConfigField 'String', 'START_URL', '"http://10.0.2.2:8080/"'
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (keyFile) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

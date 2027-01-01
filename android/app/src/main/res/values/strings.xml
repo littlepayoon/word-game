@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">เกมส่งชื่อคำ</string>
+    <string name="offline">ต่ออินเทอร์เน็ตไม่ได้\nเช็กสัญญาณแล้วลองใหม่นะ</string>
+    <string name="retry">ลองใหม่</string>
+</resources>

@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+# กุญแจเซ็นแอป ห้ามขึ้น repo นี้เด็ดขาด (repo เป็นสาธารณะ)
+*.jks
+*.keystore
+keystore.properties
+*.aab
+*.apk
