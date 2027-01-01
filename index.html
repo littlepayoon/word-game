@@ -369,7 +369,8 @@ function home(msg) {
     <li>เล่นได้ห้องละไม่เกิน 50 คน</li>
     <li>ชาเลนจ์ประจำวันจับเวลาข้อละ 30 วินาที คิดคะแนนแบบเดียวกัน แต่ถ้าไม่ซ้ำใครเลยในวันนั้นได้เพิ่ม 20</li>
     <li>ชาเลนจ์ 1 ชุดใช้ 3 วัน วันแรกตอบ วันที่สองช่วยกันตรวจคำที่ยังไม่มีในคลัง วันที่สามประกาศคะแนน คำใหม่ต้องมีคนให้ผ่าน 2 คนขึ้นไปและมากกว่าคนไม่ให้ผ่านถึงได้โบนัส ถ้าไม่ผ่านได้ 0 ถ้าคนตรวจไม่พอได้ 10</li></ul></details></section>
-  ${PAGE}`;
+  ${PAGE}
+  <p class="small center on-sun">กดเล่นถือว่ายอมรับ<a href="privacy.html" style="color:inherit;font-weight:700">ข้อตกลงและความเป็นส่วนตัว</a></p>`;
   const upd = () => {
     app.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
     app.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === rounds));
