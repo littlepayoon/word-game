@@ -12,4 +12,4 @@
 2. ตั้ง `ANDROID_HOME` และ `WORDGAME_KEYSTORE_PROPERTIES` (ที่อยู่ไฟล์ `keystore.properties` ซึ่งวางไว้ข้างไฟล์กุญแจ)
 3. สั่ง `./gradlew bundleRelease` ได้ไฟล์ที่ `app/build/outputs/bundle/release/app-release.aab`
 
-ทดสอบกับหน้าเว็บในเครื่อง: รัน `python3 -m http.server 8080` ที่รากของ repo แล้วสั่ง `./gradlew installDebug` ในเครื่องจำลอง
+ทดสอบกับหน้าเว็บในเครื่อง: รัน `python3 -m http.server 8080` ที่รากของ repo ต่อเครื่องแล้วสั่ง `adb reverse tcp:8080 tcp:8080` และ `./gradlew installDebug`

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -12,6 +13,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
@@ -60,6 +62,11 @@ public class MainActivity extends Activity {
         });
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         setContentView(root);
+        if (Build.VERSION.SDK_INT >= 30) { // พื้นเหลือง ใช้ไอคอนแถบสถานะสีเข้ม
+            int dark = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(dark, dark);
+        }
         offline = offlineView();
         openGame();
         if (Build.VERSION.SDK_INT >= 33) {
@@ -100,6 +107,8 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(R.string.retry);
         b.setTextSize(18);
+        b.setTextColor(getColor(android.R.color.white));
+        b.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.ink)));
         b.setOnClickListener(v -> web.loadUrl(BuildConfig.START_URL));
         box.addView(t);
         box.addView(b, new LinearLayout.LayoutParams(-2, -2));

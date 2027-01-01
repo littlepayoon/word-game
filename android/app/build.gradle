@@ -27,8 +27,8 @@ android {
     }
     buildTypes {
         debug {
-            // ทดสอบกับหน้าเว็บในเครื่อง: python3 -m http.server 8080 ที่รากของ repo
-            buildConfigField 'String', 'START_URL', '"http://10.0.2.2:8080/"'
+            // ทดสอบกับหน้าเว็บในเครื่อง: python3 -m http.server 8080 ที่รากของ repo แล้ว adb reverse tcp:8080 tcp:8080
+            buildConfigField 'String', 'START_URL', '"http://localhost:8080/"'
         }
         release {
             minifyEnabled true
