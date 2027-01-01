@@ -148,6 +148,8 @@ details.in{border-top:2px dashed var(--ink);padding-top:6px}details.in .judge,de
 .fb{display:flex;align-items:center;justify-content:center;gap:12px;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:8px 16px;font:600 18px/1.3 Mitr,"Noto Sans Thai",Tahoma,sans-serif;text-decoration:none;min-height:50px}
 .fb .py{width:46px}.fb span,.mc p{text-wrap:balance}.fb:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 body.busy button.go{opacity:.7}
+#dlg{width:min(480px,calc(100% - 32px));max-height:80dvh;color:var(--ink);padding:18px;border:3px solid var(--ink);border-radius:22px;background:var(--paper);overscroll-behavior:contain}#dlg::backdrop{background:#24123fb3}
+#dlg .list{display:grid;gap:8px;margin:12px 0}#dlg .list div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:2px solid var(--ink);border-radius:14px;background:#fff;padding:8px 10px}#dlg .list b{flex:1;min-width:110px;overflow-wrap:anywhere}#dlg .list button{min-height:44px;font-size:15px;padding:4px 12px;box-shadow:none;border-radius:12px}#dlg #back{width:100%}
 #toast{position:fixed;left:16px;right:16px;bottom:18px;margin:auto;width:fit-content;max-width:min(520px,calc(100% - 32px));background:var(--ink);color:#fff;border-radius:14px;padding:12px 18px;font-weight:600;z-index:9}
 details{font-weight:500}details.card{display:block;padding:8px 18px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 details ul{margin:0;padding-left:20px}
@@ -155,6 +157,7 @@ details ul{margin:0;padding-left:20px}
 </style>
 </head>
 <body>
+<dialog id="dlg" aria-label="แจ้งหรือซ่อนผู้เล่น"></dialog>
 <main id="app"></main>
 <div id="toast" role="status" hidden></div>
 <script>
@@ -310,6 +313,40 @@ function act(fn, body = {}) {
   });
 }
 
+// ---------- แจ้งและซ่อนผู้เล่น (ซ่อนเฉพาะในเครื่องเรา) ----------
+let hid = new Set(); try { hid = new Set(JSON.parse(store.get('hide') || '[]')) } catch {}
+const flags = new Set(), bad = new Set(); // คำที่กดไม่เหมาะสม: รหัสคำของข้อนี้ และข้อความที่ต้องซ่อนตอนเฉลย
+const HID = '(ซ่อนไว้)';
+function veil(d) {
+  const names = [];
+  d.players.forEach(p => { p.real = p.name; if (hid.has(p.id)) { names.push(p.name); p.name = 'ผู้เล่นที่ซ่อน' } });
+  d.results?.forEach(r => { if (hid.has(r.player) || bad.has(d.rid + r.text)) r.text = r.label = HID });
+  if (d.best && names.includes(d.best.name)) d.best = null;
+  if (d.notice && names.some(n => d.notice.includes(n))) d.notice = null;
+  return d;
+}
+const reportBtn = () => S.players.some(p => !p.gone && !isMe(p.id)) ? '<button type="button" class="quiet" id="rep">แจ้งหรือซ่อนผู้เล่น</button>' : '';
+function openReport() {
+  const g = $('#dlg');
+  const draw = () => {
+    g.innerHTML = `<h3>แจ้งหรือซ่อนผู้เล่น</h3><p class="small">ซ่อน คือคุณจะไม่เห็นชื่อและคำตอบของคนนั้นในเครื่องนี้ ส่วนแจ้ง คือส่งชื่อและคำตอบล่าสุดให้ผู้ดูแลเกมตรวจ แล้วซ่อนให้ด้วย คนที่ถูกแจ้งจะไม่รู้ว่าใครแจ้ง</p>
+      <div class="list">${(S?.players || []).filter(p => !p.gone && !isMe(p.id)).map(p => `<div><b>${esc(hid.has(p.id) ? p.name : p.real)}</b><button data-h="${esc(p.id)}">${hid.has(p.id) ? 'เลิกซ่อน' : 'ซ่อน'}</button><button data-r="${esc(p.id)}">แจ้ง</button></div>`).join('')}</div><button id="back">ปิด</button>`;
+    $('#back', g).onclick = () => g.close();
+    g.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { hide(b.dataset.h, !hid.has(b.dataset.h)); draw() });
+    g.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { await rpc('wg_report', { p_token: token, p_player: b.dataset.r }); hide(b.dataset.r, true); draw(); b.disabled = false; g.close(); toast('แจ้งแล้ว และซ่อนคนนี้ให้แล้ว') }
+      catch (e) { b.disabled = false; g.close(); toast(e.message) }
+    });
+  };
+  g.onclose = () => g.innerHTML = ''; // ปุ่มปิดใช้ id เดียวกับปุ่มกลับ ให้ปุ่มย้อนกลับของแอป Android ปิดกล่องนี้ก่อน
+  draw(); g.showModal();
+}
+function hide(id, on) {
+  on ? hid.add(id) : hid.delete(id); store.set('hide', JSON.stringify([...hid].slice(-200)));
+  if (S) { S.v = 0; shown += ',x'; sync() } // ขอข้อมูลเต็มใหม่ แล้ววาดใหม่ตามที่ซ่อน
+}
+
 let polls = 0;
 async function sync() {
   if (!token) return;
@@ -323,7 +360,7 @@ async function sync() {
     if (!d.same) {
       // เครื่องอื่นปิดข้อนี้ก่อนนาฬิกาเราหมดนิดเดียว ก็นับว่าหมดเวลา
       if (S?.phase === 'answering' && d.phase !== 'answering' && rang === S.rid) { rang = ''; if (endAt - Date.now() < 1000) bell() }
-      S = d; endAt = Date.now() + d.left_ms; paint() }
+      S = veil(d); endAt = Date.now() + d.left_ms; paint() }
   } catch (e) {
     if (my !== epoch) return;
     if (e.gone) return home('ห้องนี้ปิดแล้ว หรือคุณออกจากห้องไปแล้ว');
@@ -338,7 +375,7 @@ document.addEventListener('visibilitychange', () => { frame(); if (!document.hid
 // ---------- หน้าแรก ----------
 let mode = 'create', rounds = 2;
 function home(msg) {
-  D = null; token = null; S = null; shown = ''; draft = ''; ballot = new Map(); epoch++; clearTimeout(timer); store.set('token', null);
+  $('#dlg').open && $('#dlg').close(); D = null; token = null; S = null; shown = ''; draft = ''; ballot = new Map(); epoch++; clearTimeout(timer); store.set('token', null);
   const code = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '').slice(0, 4);
   if (code) mode = 'join';
   app.innerHTML = `<div class="bar"><span class="grow"></span>${muteBtn()}</div><section class="hero"><h1>เกมส่งชื่อคำ</h1><p>ตอบให้ถูก แต่อย่าให้เหมือนใคร</p>${HERO}</section>
@@ -537,9 +574,10 @@ function paint() {
   if (key !== shown) {
     const phaseNew = shown.split(',').slice(0, 2).join() !== key.split(',').slice(0, 2).join();
     shown = key;
-    if (phaseNew) { span = Math.max(S.left_ms, S.span_ms || 1); if (S.phase !== 'answering') draft = ''; find = ''; bank = null; if (S.phase === 'judging') ballot = new Map() }
-    app.innerHTML = top_() + VIEW[S.phase]();
+    if (phaseNew) { span = Math.max(S.left_ms, S.span_ms || 1); if (S.phase !== 'answering') draft = ''; find = ''; bank = null; if (S.phase === 'judging') { ballot = new Map(); flags.clear() } }
+    app.innerHTML = top_() + VIEW[S.phase]() + reportBtn();
     $('#leave').onclick = leave;
+    const rp = $('#rep'); if (rp) rp.onclick = openReport;
     bindMute();
     BIND[S.phase]?.(phaseNew);
     if (phaseNew) scrollTo(0, 0);
@@ -591,9 +629,9 @@ const VIEW = {
     const head = `<p class="small">ช่วยกันโหวตคำตอบของข้อ</p><h2>${esc(S.question)}</h2>${clock}`, own = S.answers.find(a => a.mine), rest = S.answers.filter(a => a.check), split = rest.length < S.answers.filter(a => !a.mine).length;
     const mineP = own ? `<p class="small">คำของคุณ “${esc(own.texts[0])}” ให้คนอื่นโหวต</p>` : '';
     if (P(S.me).sent || !rest.length) return `<section class="card">${head}<h3 class="center">${rest.length ? 'ส่งโหวตแล้ว รอเพื่อนโหวต' : split ? 'รอเพื่อนช่วยกันตรวจ' : 'รอเพื่อนโหวตคำของคุณ'}</h3>
-      <div class="names">${S.answers.map(a => `<span class="${a.mine ? 'me' : ''}">${a.texts.map(esc).join(' = ')}</span>`).join('')}</div></section>` + crewCard();
+      <div class="names">${S.answers.map(a => `<span class="${a.mine ? 'me' : ''}">${flags.has(a.key) ? HID : a.texts.map(esc).join(' = ')}</span>`).join('')}</div></section>` + crewCard();
     const fresh = rest.filter(a => !a.auto), pool = rest.filter(a => a.auto);
-    const row = a => `<div class="v" data-k="${esc(a.key)}"><b>${a.texts.map(esc).join(' = ')}${a.n > 1 ? `<small>ตอบเหมือนกัน ${+a.n} คน</small>` : ''}</b>${a.auto ? '' : '<button class="y">ผ่าน</button>'}<button class="n">ไม่ผ่าน</button></div>`;
+    const row = a => `<div class="v" data-k="${esc(a.key)}"><b>${a.texts.map(esc).join(' = ')}${a.n > 1 ? `<small>ตอบเหมือนกัน ${+a.n} คน</small>` : ''}${a.auto ? '' : '<button class="fl">ไม่เหมาะสม</button>'}</b>${a.auto ? '' : '<button class="y">ผ่าน</button>'}<button class="n">ไม่ผ่าน</button></div>`;
     return say('right', split ? `คนเยอะ เลยแบ่งกันตรวจ คุณดูแค่ ${rest.length} คำนี้ คำไหนไม่ตรงคำถาม กดไม่ผ่าน` : 'คำไหนไม่ตรงคำถาม กดไม่ผ่าน ถ้าไม่แน่ใจ ข้ามไปได้') + `<section class="card">${head}${mineP}
       ${fresh.length ? `<p><b>คำใหม่ ${fresh.length} คำ</b> ผ่านหรือไม่ผ่าน</p><div class="judge">${fresh.map(row).join('')}</div>` : ''}
       ${pool.length ? `<details class="in" ${pool.length <= 6 ? 'open' : ''}><summary>มีในคลัง ${pool.length} คำ ให้ผ่านไว้ก่อน กดเฉพาะคำที่ผิด</summary><div class="judge">${pool.map(row).join('')}</div></details>` : ''}
@@ -667,17 +705,23 @@ const BIND = {
     const todo = S.answers.filter(a => a.check && !a.auto);
     const draw = () => {
       app.querySelectorAll('.v').forEach(v => {
-        const ok = ballot.get(v.dataset.k); v.className = 'v' + (ok === true ? ' yes' : ok === false ? ' no' : '');
-        v.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', ok === b.classList.contains('y')));
+        const ok = ballot.get(v.dataset.k), fl = flags.has(v.dataset.k), fb = $('.fl', v); v.className = 'v' + (fl ? ' flag' : ok === true ? ' yes' : ok === false ? ' no' : '');
+        v.querySelectorAll('.y,.n').forEach(b => b.setAttribute('aria-pressed', !fl && ok === b.classList.contains('y')));
+        if (fb) { fb.setAttribute('aria-pressed', fl); fb.textContent = fl ? 'จะแจ้งตอนส่งโหวต ยกเลิก' : 'ไม่เหมาะสม' }
       });
       const n = todo.filter(a => !ballot.has(a.key)).length;
       d.textContent = n && n < todo.length ? `ส่งโหวต (งดออกเสียง ${n} คำ)` : n ? 'งดออกเสียง' : 'ส่งโหวต';
     };
     app.querySelectorAll('.v button').forEach(b => b.onclick = () => { // กดซ้ำปุ่มเดิมคือยกเลิก
-      const k = b.parentNode.dataset.k, ok = b.classList.contains('y');
-      ballot.get(k) === ok ? ballot.delete(k) : ballot.set(k, ok); draw();
+      const k = b.closest('.v').dataset.k, ok = b.classList.contains('y'), was = flags.delete(k);
+      if (b.className === 'fl') was ? ballot.delete(k) : (flags.add(k), ballot.set(k, false)); // ไม่เหมาะสม = ไม่ผ่านด้วย
+      else !was && ballot.get(k) === ok ? ballot.delete(k) : ballot.set(k, ok);
+      draw();
     });
-    d.onclick = () => act('wg_vote', { p_round: S.rid, p_votes: [...ballot].map(([key, ok]) => ({ key, ok })) });
+    d.onclick = () => {
+      S.answers.filter(a => flags.has(a.key)).forEach(a => { a.texts.forEach(t => bad.add(S.rid + t)); rpc('wg_report', { p_token: token, p_round: S.rid, p_key: a.key }).catch(() => toast('ส่งเรื่องแจ้งไม่สำเร็จ แต่ซ่อนคำให้แล้ว')) });
+      act('wg_vote', { p_round: S.rid, p_votes: [...ballot].map(([key, ok]) => ({ key, ok })) });
+    };
     draw();
   },
   result(fresh) {

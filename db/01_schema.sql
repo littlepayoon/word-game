@@ -626,6 +626,49 @@ begin
   return o;
 end $$;
 
+-- ---------- แจ้งผู้เล่นหรือคำไม่เหมาะสมในห้อง ----------
+-- เก็บชื่อและคำ ณ ตอนแจ้งไว้ให้ผู้ดูแลดู หน้าเว็บอ่านตารางนี้ไม่ได้ ดูเรื่องใหม่: select * from wordgame.reports order by at desc
+create table wordgame.reports (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  room_id uuid not null references wordgame.rooms(id) on delete cascade,
+  round_id uuid references wordgame.rounds(id) on delete cascade,
+  player_id uuid not null references wordgame.players(id) on delete cascade, -- คนที่ถูกแจ้ง
+  reporter_id uuid not null references wordgame.players(id) on delete cascade,
+  name text not null,
+  body text, -- คำที่ถูกแจ้ง หรือคำตอบล่าสุดถ้าแจ้งที่ตัวผู้เล่น
+  by_word boolean not null,
+  unique nulls not distinct (reporter_id, player_id, round_id, by_word)
+);
+create index on wordgame.reports(room_id);
+create index on wordgame.reports(round_id);
+create index on wordgame.reports(player_id);
+alter table wordgame.reports enable row level security;
+
+-- แจ้งที่ตัวผู้เล่น (p_player) หรือที่คำตอนโหวต (p_round กับ p_key) คนแจ้งไม่ได้รู้ว่าใครตอบคำนั้น
+create function public.wg_report(p_token uuid, p_player uuid default null, p_round uuid default null, p_key text default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare p wordgame.players := wordgame.enter(p_token);
+begin
+  if (select count(*) from wordgame.reports where reporter_id = p.id) >= 100 then raise exception 'WG:แจ้งครบจำนวนแล้ว ส่งข้อความหาเราทางเพจได้'; end if;
+  if p_player is not null then
+    insert into wordgame.reports(room_id, round_id, player_id, reporter_id, name, body, by_word)
+      select p.room_id, s.round_id, x.id, p.id, x.name, s.body, false
+      from wordgame.players x left join lateral (select s.round_id, s.body from wordgame.submissions s
+        join wordgame.rounds d on d.id = s.round_id join wordgame.rooms m on m.id = d.room_id
+        where s.player_id = x.id and not (d.id = m.round_id and m.phase in ('answering', 'judging'))
+        order by d.created_at desc limit 1) s on true
+      where x.id = p_player and x.room_id = p.room_id and x.id <> p.id
+      on conflict do nothing;
+  elsif p_key is not null then
+    insert into wordgame.reports(room_id, round_id, player_id, reporter_id, name, body, by_word)
+      select p.room_id, d.id, x.id, p.id, x.name, w.body, true
+      from wordgame.rounds d cross join lateral wordgame.round_words(d.id) w join wordgame.players x on x.id = w.player_id
+      where d.id = p_round and d.room_id = p.room_id and w.key = p_key and x.id <> p.id
+      on conflict do nothing;
+  end if;
+end $$;
+
 -- ---------- ชาเลนจ์ประจำวัน (เล่นคนเดียวได้) ----------
 -- วันละ 3 ข้อ เปิด 07:00 เวลาไทย วันแรกตอบ วันที่สองช่วยกันตรวจคำใหม่ วันที่สามประกาศคะแนน
 create table wordgame.daily_days (
